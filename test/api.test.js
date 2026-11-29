@@ -15,6 +15,7 @@ const fake = http.createServer((req, res) => {
   if ((m = u.pathname.match(/^\/worms\/AphiaIDByName\/(.+)$/))) return json(ids[decodeURIComponent(m[1])] ?? -999);
   if ((m = u.pathname.match(/^\/worms\/AphiaVernacularsByAphiaID\/(\d+)$/))) {
     if (m[1] === '127405') return json([{vernacular: 'poisson-lune', language_code: 'fra'}, {vernacular: 'ocean sunfish', language_code: 'eng'}]);
+    if (+m[1] >= 900000) return json([{vernacular: 'espèce ' + m[1], language_code: 'fra'}]);
     res.writeHead(204); return res.end();
   }
   if (u.pathname === '/inat/taxa' && u.searchParams.get('q') === 'Mola mola') return json({results: [
@@ -25,6 +26,11 @@ const fake = http.createServer((req, res) => {
     {photo: {id: 1, license_code: 'cc-by-nc', medium_url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/1/medium.jpg'}},
     {photo: {id: 2, license_code: 'cc0', attribution: 'no rights reserved', medium_url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/2/medium.jpg', large_url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/2/large.jpg'}},
     {photo: {id: 3, license_code: 'cc-by', medium_url: 'https://evil.example.com/x.jpg'}}]}]});
+  const quizRow = (id, cat) => ({taxonID: id, acceptedNameUsage: 'Genus' + id + ' species', taxonRank: 'Species', records: 10, category: cat});
+  if (u.pathname === '/obis/checklist/redlist' && !u.searchParams.get('geometry')) return json({total: 12, results:
+    Array.from({length: 12}, (_, i) => quizRow(900000 + i + 30 * (+u.searchParams.get('skip') || 0), ['CR', 'EN', 'VU', 'NT'][i % 4]))});
+  if (u.pathname === '/obis/checklist' && !u.searchParams.get('geometry') && ['1837', '51', '1066'].includes(u.searchParams.get('taxonid')))
+    return json({total: 3, results: [0, 1, 2].map(i => quizRow(910000 + 100 * (+u.searchParams.get('taxonid') % 97) + i, 'LC'))});
   if (u.pathname === '/obis/checklist/redlist') return json({total: 3, results: [
     {taxonID: 137207, acceptedNameUsage: 'Eretmochelys imbricata', taxonRank: 'Species', records: 19696, category: 'CR'},
     {taxonID: 127405, acceptedNameUsage: 'Mola mola', taxonRank: 'Species', records: 4321, category: 'VU'}]});
@@ -177,5 +183,22 @@ test('espèces protégées : liste rouge OBIS, tous groupes confondus', async ()
   assert.deepEqual(body.especes.map(e => e.uicn), ['CR', 'VU']);
   assert.ok(calls.some(c => c.startsWith('/obis/checklist/redlist?taxonid=') && c.includes('geometry=')));
   const tot = await get('/api/totaux');
-  assert.equal(tot.body.total_liste_rouge, 3);
+  assert.equal(tot.body.total_liste_rouge, 12);
+});
+
+test('quiz du jour : 5 questions réelles, identiques pour une même date', async () => {
+  const a = await get('/api/quiz?date=' + new Date().toISOString().slice(0, 10));
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  assert.equal(a.body.questions.length, 5);
+  for (const q of a.body.questions) {
+    assert.ok(q.question && q.explication && q.espece.nom_scientifique);
+    assert.ok(q.choix.length >= 2 && q.reponse >= 0 && q.reponse < q.choix.length);
+    assert.equal(new Set(q.choix).size, q.choix.length, 'choix en double : ' + q.choix);
+  }
+  const uicn = a.body.questions.find(q => q.type === 'uicn');
+  assert.ok(['En danger critique', 'En danger', 'Vulnérable', 'Quasi menacé'].includes(uicn.choix[uicn.reponse]));
+  const b = await get('/api/quiz?date=' + new Date().toISOString().slice(0, 10));
+  assert.deepEqual(b.body, a.body);
+  const z = await get('/api/quiz?date=1999-01-01');
+  assert.equal(z.body.date, new Date().toISOString().slice(0, 10));
 });

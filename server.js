@@ -157,6 +157,93 @@ function checklistRow(r) {
   };
 }
 
+/* ---------- Quiz du jour : questions construites à partir des données réelles ---------- */
+const QUIZ_GROUPES = ['poissons', 'mammiferes', 'mollusques', 'crustaces', 'tortues', 'cnidaires', 'echinodermes', 'oiseaux'];
+const UICN_FR = {CR: 'En danger critique', EN: 'En danger', VU: 'Vulnérable', NT: 'Quasi menacé'};
+function rng(seedText) {
+  let h = 1779033703 ^ seedText.length;
+  for (const c of seedText) { h = Math.imul(h ^ c.charCodeAt(0), 3432918353); h = (h << 13) | (h >>> 19); }
+  return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+}
+const shuffle = (arr, r) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const capFr = s => s.charAt(0).toUpperCase() + s.slice(1);
+function quizDate(d) {
+  const today = new Date();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d || '')) {
+    const t = Date.parse(d + 'T00:00:00Z');
+    if (Number.isFinite(t) && Math.abs(t - today.getTime()) < 2 * 864e5) return d;
+  }
+  return today.toISOString().slice(0, 10);
+}
+async function quizPool() {
+  const k = 'quiz-pool'; const hit = cacheGet(k, 24 * 3600e3); if (hit) return hit;
+  const [p0, p1, ...gs] = await Promise.all([
+    apiCatalogue({groupe: 'tous', zone: 'monde', page: 0}, {redlist: true}),
+    apiCatalogue({groupe: 'tous', zone: 'monde', page: 1}, {redlist: true}).catch(() => ({especes: []})),
+    ...QUIZ_GROUPES.map(g => apiCatalogue({groupe: g, zone: 'monde', page: 0}).catch(() => ({especes: [], groupe: g})))
+  ]);
+  const named = e => e.nom_fr && e.nom_fr.length > 2 && e.nom_fr.toLowerCase() !== e.nom_scientifique.toLowerCase();
+  const menacees = [...p0.especes, ...p1.especes].filter(e => named(e) && UICN_FR[e.uicn]);
+  const groupes = gs.map((r, i) => ({groupe: QUIZ_GROUPES[i], especes: r.especes.filter(named)})).filter(g => g.especes.length);
+  const v = {menacees, groupes};
+  if (menacees.length >= 8 && groupes.length >= 4) cacheSet(k, v);
+  return v;
+}
+async function apiQuiz(q) {
+  const date = quizDate(q.date);
+  const k = 'quiz:' + date; const hit = cacheGet(k, 36 * 3600e3); if (hit) return hit;
+  const {menacees, groupes} = await quizPool();
+  if (menacees.length < 8 || groupes.length < 4) throw new SourceError('Pas assez de données pour composer le quiz du jour.');
+  const r = rng('oceanova-' + date);
+  const tous = [...menacees, ...groupes.flatMap(g => g.especes.map(e => ({...e, groupe: g.groupe})))];
+  const uniq = new Map(); tous.forEach(e => { if (!uniq.has(e.id)) uniq.set(e.id, e); });
+  const pool = [...uniq.values()];
+  const used = new Set();
+  const pick = list => { const c = shuffle(list, r).find(e => !used.has(e.id)); if (c) used.add(c.id); return c; };
+  const distract = (bonne, list, key, n = 3) => {
+    const seen = new Set([String(bonne[key]).toLowerCase()]); const out = [];
+    for (const e of shuffle(list, r)) { const v = String(e[key]).toLowerCase(); if (!seen.has(v)) { seen.add(v); out.push(e[key]); } if (out.length === n) break; }
+    return out;
+  };
+  const sp = e => ({id: e.id, nom_scientifique: e.nom_scientifique, nom_fr: capFr(e.nom_fr)});
+  const mk = (type, question, bonne, autres, e, explication) => {
+    const choix = shuffle([bonne, ...autres], r);
+    return {type, question, choix, reponse: choix.indexOf(bonne), espece: sp(e), explication};
+  };
+  const questions = [];
+  // 1. nom commun -> nom scientifique
+  let e = pick(pool);
+  questions.push(mk('nom_scientifique', `Quel est le nom scientifique de l'espèce appelée « ${capFr(e.nom_fr)} » ?`, e.nom_scientifique, distract(e, pool, 'nom_scientifique'), e,
+    `« ${capFr(e.nom_fr)} » est l'un des noms communs de ${e.nom_scientifique} (source : WoRMS).`));
+  // 2. statut Liste rouge
+  e = pick(menacees);
+  questions.push(mk('uicn', `Quel est le statut de « ${capFr(e.nom_fr)} » (${e.nom_scientifique}) sur la Liste rouge de l'UICN ?`, UICN_FR[e.uicn], Object.values(UICN_FR).filter(v => v !== UICN_FR[e.uicn]), e,
+    `${e.nom_scientifique} est classé « ${UICN_FR[e.uicn]} » (${e.uicn}) sur la Liste rouge de l'UICN, d'après OBIS.`));
+  // 3. groupe
+  const g = shuffle(groupes, r)[0]; e = pick(g.especes) || g.especes[0];
+  questions.push(mk('groupe', `À quel groupe appartient « ${capFr(e.nom_fr)} » (${e.nom_scientifique}) ?`, GROUPES[g.groupe].titre,
+    shuffle(groupes.filter(x => x.groupe !== g.groupe), r).slice(0, 3).map(x => GROUPES[x.groupe].titre), e,
+    `${e.nom_scientifique} fait partie des ${GROUPES[g.groupe].titre.toLowerCase()} (classification WoRMS).`));
+  // 4. nom scientifique -> nom commun
+  e = pick(pool);
+  questions.push(mk('nom_fr', `Quel nom commun désigne ${e.nom_scientifique} ?`, capFr(e.nom_fr), distract(e, pool, 'nom_fr').map(capFr), e,
+    `${e.nom_scientifique} est appelé « ${capFr(e.nom_fr)} » en français (source : WoRMS).`));
+  // 5. laquelle est la plus menacée
+  const quatre = shuffle(menacees.filter(x => !used.has(x.id)), r);
+  const rangU = {CR: 0, EN: 1, VU: 2, NT: 3};
+  const choixM = []; const cats = new Set();
+  for (const x of quatre) { if (!cats.has(x.uicn)) { cats.add(x.uicn); choixM.push(x); } if (choixM.length === 4) break; }
+  if (choixM.length >= 2) {
+    const top = choixM.slice().sort((a, b) => rangU[a.uicn] - rangU[b.uicn])[0];
+    questions.push(mk('plus_menacee', 'Parmi ces espèces, laquelle est la plus menacée selon la Liste rouge de l\'UICN ?', capFr(top.nom_fr),
+      choixM.filter(x => x !== top).map(x => capFr(x.nom_fr)), top,
+      choixM.map(x => `${capFr(x.nom_fr)} : ${UICN_FR[x.uicn]}`).join(' · ') + '.'));
+  }
+  const v = {date, questions, source: 'Questions générées à partir d\'OBIS, de WoRMS et de la Liste rouge de l\'UICN (via OBIS).'};
+  cacheSet(k, v);
+  return v;
+}
+
 /* ---------- Points d'accès ---------- */
 async function allGroupIds() {
   const lists = await Promise.all(Object.keys(GROUPES).map(k => groupIds(k).catch(() => [])));
@@ -386,6 +473,7 @@ const server = http.createServer(async (req, res) => {
       const ml = p.match(/^\/api\/labo\/espece\/([0-9a-fA-F-]{36})$/);
       if (ml) return send(res, 200, await apiLaboEspece(ml[1]), undefined, {'cache-control': 'public, max-age=300'});
       if (p === '/api/sante') return send(res, 200, {ok: true, labo: true, sources: health, groupes: Object.fromEntries(Object.entries(GROUPES).map(([k, g]) => [k, g.titre])), zones: Object.fromEntries(Object.entries(ZONES).map(([k, z]) => [k, z.titre]))});
+      if (p === '/api/quiz') return send(res, 200, await apiQuiz(q), undefined, {'cache-control': 'public, max-age=600'});
       if (p === '/api/protegees') return send(res, 200, await apiCatalogue(q, {redlist: true}), undefined, {'cache-control': 'public, max-age=3600'});
       if (p === '/api/catalogue') return send(res, 200, await apiCatalogue(q), undefined, {'cache-control': 'public, max-age=3600'});
       if (p === '/api/recherche') return send(res, 200, await apiRecherche(q), undefined, {'cache-control': 'public, max-age=3600'});

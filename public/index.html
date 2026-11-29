@@ -151,6 +151,25 @@ button,input,select,textarea{font:inherit;color:inherit}
 .action[aria-disabled=true] .ai{background:var(--surface2);color:var(--muted)}
 .spot{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:16px;align-items:center;text-decoration:none}
 @media(max-width:520px){.spot{grid-template-columns:minmax(0,1fr)}}
+.qz-card{display:flex;gap:14px;align-items:center;text-decoration:none;flex-wrap:wrap}
+.qz-card .ai{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--act-soft);color:var(--act);flex:none}
+.qz-card strong{display:block}
+.qz-prog{display:flex;gap:6px}.qz-prog span{flex:1;height:6px;border-radius:6px;background:var(--line)}
+.qz-prog .on{background:var(--data)}.qz-prog .ok{background:#2f9e6b}.qz-prog .ko{background:#d0453a}
+.qz-q{margin-top:12px;display:grid;gap:16px}
+.qz-ph{aspect-ratio:16/9;border-radius:14px;max-height:260px}
+.qz-choix{display:grid;gap:10px}
+.qz-c{font:inherit;text-align:left;padding:14px 16px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:inherit;cursor:pointer;min-height:48px}
+.qz-c:hover:not(:disabled){border-color:var(--act);background:var(--act-soft)}
+.qz-c:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.qz-c:disabled{cursor:default}
+.qz-c.ok{border-color:#2f9e6b;background:color-mix(in srgb,#2f9e6b 16%,transparent);font-weight:600}
+.qz-c.ko{border-color:#d0453a;background:color-mix(in srgb,#d0453a 14%,transparent)}
+.qz-fb{padding:12px 14px;border-radius:12px;background:var(--surface2)}
+.qz-fb.ok strong{color:#2f9e6b}.qz-fb.ko strong{color:#d0453a}
+.qz-end{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.qz-score{font:800 56px/1 Archivo,sans-serif;color:var(--act);font-variant-numeric:tabular-nums}.qz-score small{font-size:24px;color:var(--muted,inherit);opacity:.7}
+.qz-rev{border-left:4px solid #2f9e6b}.qz-rev.ko{border-left-color:#d0453a}
 .countdown{display:flex;align-items:baseline;gap:8px}
 .countdown b{font:700 40px/1 Archivo,sans-serif;color:var(--act);font-variant-numeric:tabular-nums}
 
@@ -384,88 +403,9 @@ const statuts = {
   CR:{label:'En danger critique', cls:'cr'}, EN:{label:'En danger', cls:'en'}, VU:{label:'Vulnérable', cls:'vu'},
   NT:{label:'Quasi menacé', cls:'nt'}, LC:{label:'Préoccupation mineure', cls:'lc'}, DD:{label:'Données insuffisantes', cls:'dd'}, NE:{label:'Non évalué', cls:'dd'}
 };
-const especes = {
-  poissons: [
-    {n:'Requin-baleine', s:'Rhincodon typus', h:"Eaux tropicales et tempérées chaudes de tous les océans, au large comme près des côtes.", r:"Le plus grand poisson du monde. Il filtre l'eau pour se nourrir de plancton.", m:"Pêche, captures dans les filets, collisions avec les bateaux.", st:'EN', note:'évaluation 2016'},
-    {n:'Grand requin blanc', s:'Carcharodon carcharias', h:"Eaux côtières tempérées de tous les grands océans.", r:"Superprédateur : il régule les populations de phoques et de poissons.", m:"Surpêche, captures accidentelles, filets de protection des plages.", st:'VU'},
-    {n:'Grand requin-marteau', s:'Sphyrna mokarran', h:"Eaux côtières et plateaux continentaux des mers chaudes du monde entier.", r:"Grand prédateur ; sa tête en marteau l'aide à repérer les raies cachées dans le sable.", m:"Pêche pour les ailerons, captures accidentelles.", st:'CR'},
-    {n:'Raie manta géante', s:'Mobula birostris', h:"Eaux tropicales et subtropicales, au large et près des récifs.", r:"La plus grande raie du monde ; elle filtre le plancton en nageant sans cesse.", m:"Pêche (notamment pour ses branchies), captures accidentelles ; une femelle n'a qu'un petit par portée.", st:'EN'},
-    {n:'Mérou brun', s:'Epinephelus marginatus', h:"Fonds rocheux de Méditerranée et de l'Atlantique Est.", r:"Grand prédateur des fonds rocheux, au sommet de la chaîne alimentaire locale.", m:"Surpêche, aggravée par sa croissance lente et ses regroupements pour se reproduire.", st:'VU', note:'évaluation mondiale 2018'},
-    {n:"Thon rouge de l'Atlantique", s:'Thunnus thynnus', h:"Haute mer, Atlantique et Méditerranée ; grand migrateur.", r:"Grand prédateur du large, il chasse poissons et calmars.", m:"Surpêche passée ; les quotas ont permis sa remontée, mais la population de l'Atlantique Ouest reste fragile.", st:'LC', note:'depuis 2021, auparavant En danger'},
-    {n:'Poisson-lune', s:'Mola mola', h:"Zones chaudes et tempérées de tous les océans.", r:"L'un des plus grands poissons osseux ; il se nourrit surtout de méduses.", m:"Captures accidentelles dans les filets de pêche.", st:'VU'},
-    {n:'Hippocampe moucheté', s:'Hippocampus guttulatus', h:"Atlantique Nord-Est et Méditerranée, herbiers et zones côtières.", r:"Petit prédateur de crustacés ; c'est le mâle qui porte les petits.", m:"Dégradation des herbiers côtiers, commerce (aquariophilie, médecine traditionnelle).", st:'DD', note:'Quasi menacé à l’échelle de la Méditerranée'},
-    {n:'Saumon atlantique', s:'Salmo salar', h:"Atlantique Nord ; il naît en rivière, grandit en mer et revient se reproduire en eau douce.", r:"Relie la mer et les rivières : il apporte des nutriments marins jusque dans les cours d'eau.", m:"Changement climatique, barrages, pollution, élevages, pêche en mer.", st:'NT', note:'depuis 2023, auparavant Préoccupation mineure'},
-    {n:'Poisson-clown', s:'Amphiprion ocellaris', h:"Récifs coralliens de l'Indo-Pacifique, à l'abri des anémones de mer.", r:"Vit en symbiose avec l'anémone : il la nettoie et la défend, elle le protège.", m:"Blanchissement des coraux, collecte pour l'aquariophilie.", st:'LC', note:'évaluation 2021'}
-  ],
-  mammiferes: [
-    {n:'Baleine bleue', s:'Balaenoptera musculus', h:"Tous les océans sauf l'Arctique ; migre entre zones polaires et eaux chaudes.", r:"Le plus grand animal ayant jamais vécu. Elle se nourrit de krill et fertilise l'océan par ses rejets.", m:"Collisions avec les navires, enchevêtrement dans les engins de pêche, bruit sous-marin.", st:'EN'},
-    {n:'Baleine à bosse', s:'Megaptera novaeangliae', h:"Tous les océans, avec de longues migrations saisonnières.", r:"Se nourrit de krill et de petits poissons ; célèbre pour ses chants.", m:"Enchevêtrement dans les filets, collisions avec les navires.", st:'LC', note:'certaines sous-populations sont En danger'},
-    {n:'Cachalot', s:'Physeter macrocephalus', h:"Eaux profondes de tous les océans.", r:"Le plus grand prédateur à dents ; il plonge très profond pour chasser calmars et poissons.", m:"Chasse passée, collisions avec les navires, pollution, captures accidentelles.", st:'VU'},
-    {n:'Orque', s:'Orcinus orca', h:"Tous les océans, des pôles aux tropiques.", r:"Superprédateur : poissons, phoques, et même d'autres cétacés.", m:"Pollution chimique, raréfaction des proies, bruit sous-marin.", st:'DD'},
-    {n:'Narval', s:'Monodon monoceros', h:"Eaux arctiques, près de la banquise.", r:"Cétacé dont le mâle porte une longue défense ; il chasse poissons et calmars sous la glace.", m:"Réchauffement et recul de la banquise, trafic maritime croissant.", st:'LC'},
-    {n:'Grand dauphin', s:'Tursiops truncatus', h:"Eaux tempérées et tropicales du monde entier, côtières et du large.", r:"Prédateur de poissons qui chasse par écholocalisation.", m:"Captures accidentelles, pollution, dérangement.", st:'LC'},
-    {n:'Vaquita (marsouin du Pacifique)', s:'Phocoena sinus', h:"Uniquement au nord du golfe de Californie (Mexique).", r:"Le plus petit cétacé et le mammifère marin le plus menacé au monde.", m:"Noyade dans les filets maillants, souvent illégaux ; il ne reste qu'une poignée d'individus.", st:'CR'},
-    {n:'Phoque moine de Méditerranée', s:'Monachus monachus', h:"Méditerranée et côte atlantique du nord-ouest de l'Afrique ; se repose dans des grottes marines.", r:"Seul phoque résidant en Méditerranée, prédateur de poissons et de céphalopodes.", m:"Dérangement des grottes, interactions avec la pêche, très petite population.", st:'VU', note:'depuis 2023, auparavant En danger'},
-    {n:'Loutre de mer', s:'Enhydra lutris', h:"Côtes du Pacifique Nord, du Japon à la Californie.", r:"En mangeant les oursins, elle protège les forêts de kelp.", m:"Marées noires et pollution, prédation par les orques, conflits avec la pêche.", st:'EN'},
-    {n:'Dugong', s:'Dugong dugon', h:"Eaux côtières chaudes de l'Indo-Pacifique, dans les herbiers marins.", r:"Brouteur d'herbiers : il entretient ces prairies sous-marines.", m:"Destruction des herbiers, captures accidentelles, chasse.", st:'VU', note:'certaines sous-populations sont En danger critique'},
-    {n:'Lamantin des Caraïbes', s:'Trichechus manatus', h:"Eaux côtières chaudes, estuaires et rivières, de la Floride au Brésil.", r:"Grand herbivore qui broute les plantes aquatiques.", m:"Collisions avec les bateaux, perte d'habitat, pollution.", st:'VU'}
-  ],
-  mollusques: [
-    {n:'Pieuvre commune', s:'Octopus vulgaris', h:"Mers tempérées et tropicales, fonds rocheux peu profonds.", r:"Prédatrice de crabes et de coquillages ; maîtresse du camouflage.", m:"Forte pression de pêche par endroits, sensibilité aux variations du milieu.", st:'LC'},
-    {n:'Seiche commune', s:'Sepia officinalis', h:"Atlantique Est, Manche et Méditerranée, fonds sableux et herbiers.", r:"Prédatrice de crabes et de poissons, et proie pour de nombreux animaux.", m:"Pêche ; le chalutage peut détruire ses œufs fixés au fond.", st:'LC'},
-    {n:'Calmar géant', s:'Architeuthis dux', h:"Grandes profondeurs de tous les océans.", r:"Le plus grand invertébré connu, avec les plus grands yeux du règne animal ; proie favorite du cachalot.", m:"Peu connues : l'espèce est très difficile à observer vivante.", st:'LC'},
-    {n:'Grande nacre', s:'Pinna nobilis', h:"Endémique de Méditerranée, surtout dans les herbiers de posidonie.", r:"Le plus grand coquillage de Méditerranée : elle filtre l'eau et abrite d'autres espèces.", m:"Un parasite cause une mortalité massive depuis 2016.", st:'CR', note:'depuis 2019'},
-    {n:'Bénitier géant', s:'Tridacna gigas', h:"Récifs peu profonds de l'Indo-Pacifique tropical.", r:"Le plus grand bivalve marin ; il vit en symbiose avec des algues et sert d'habitat sur le récif.", m:"Surpêche, changement climatique.", st:'CR', note:'depuis 2024, auparavant Vulnérable'},
-    {n:'Nautile', s:'Nautilus pompilius', h:"Pentes profondes des récifs de l'Indo-Pacifique.", r:"Céphalopode à coquille cloisonnée, souvent appelé « fossile vivant ».", m:"Collecte pour le commerce des coquilles ; reproduction lente.", st:'VU'},
-    {n:'Ormeau tuberculeux', s:'Haliotis tuberculata', h:"Côtes rocheuses de l'Atlantique Est et de Méditerranée.", r:"Brouteur d'algues sur les rochers.", m:"Maladies aggravées par les vagues de chaleur marines, pêche.", st:'VU', note:'évaluation 2022'},
-    {n:'Moule commune', s:'Mytilus edulis', h:"Côtes de l'Atlantique Nord, fixée sur les rochers et les fonds.", r:"Filtre l'eau et forme des bancs qui abritent de nombreuses espèces.", m:"Déclin des bancs naturels, réchauffement, espèces invasives.", st:'NE', note:'pas d’évaluation mondiale UICN trouvée — à vérifier'}
-  ],
-  crustaces: [
-    {n:'Homard européen', s:'Homarus gammarus', h:"Fonds rocheux de l'Atlantique Est, de la Méditerranée et d'une partie de la mer Noire.", r:"Prédateur et charognard des fonds, actif surtout la nuit.", m:"Pêche.", st:'LC'},
-    {n:'Langouste rouge', s:'Palinurus elephas', h:"Côtes rocheuses de l'Atlantique Est (de la Norvège au Maroc) et de Méditerranée.", r:"Charognard nocturne qui se cache le jour dans les crevasses.", m:"Surpêche, notamment au filet.", st:'VU'},
-    {n:'Krill antarctique', s:'Euphausia superba', h:"Océan Austral, autour de l'Antarctique, lié à la banquise.", r:"Base du réseau alimentaire : nourrit baleines, phoques, manchots et oiseaux marins.", m:"Pêche industrielle, réchauffement et recul de la banquise.", st:'LC', note:'évaluation 2015'},
-    {n:'Tourteau', s:'Cancer pagurus', h:"Atlantique Nord-Est, de la Scandinavie au Portugal ; fonds rocheux et sableux.", r:"Carnivore qui se nourrit surtout de mollusques.", m:"Pêche : c'est la principale pêcherie de crabe en Europe.", st:'NE', note:'pas d’évaluation mondiale UICN trouvée — à vérifier'},
-    {n:'Crabe royal du Kamtchatka', s:'Paralithodes camtschaticus', h:"Eaux froides du Pacifique Nord ; introduit en mer de Barents.", r:"Le plus grand des crabes royaux ; prédateur des fonds.", m:"Pêche, réchauffement des eaux.", st:'NE', note:'pas d’évaluation UICN trouvée — à vérifier'},
-    {n:'Crabe vert', s:'Carcinus maenas', h:"Originaire des côtes d'Europe et d'Afrique du Nord ; introduit sur plusieurs continents.", r:"Prédateur vorace de coquillages ; classé parmi les 100 pires espèces envahissantes au monde.", m:"Ce n'est pas une espèce menacée : c'est elle qui menace d'autres espèces là où elle a été introduite.", st:'NE', note:'espèce envahissante hors de son aire d’origine'}
-  ]
-};
-const extra = {
-  'Rhincodon typus':{t:"Jusqu'à environ 13 m à l'âge adulte (des individus de 18 m ont été signalés).", a:"Plancton, petits poissons et œufs, filtrés en nageant la bouche ouverte.", f:"C'est le plus grand poisson vivant ; il est pourtant inoffensif pour l'homme."},
-  'Carcharodon carcharias':{t:"Plus de 6 m et jusqu'à environ 3 tonnes.", a:"Phoques, otaries, poissons, carcasses de cétacés.", f:"Son dos sombre et son ventre blanc le camouflent : il attaque souvent par surprise depuis le dessous."},
-  'Sphyrna mokarran':{t:"Jusqu'à environ 6 m.", a:"Surtout des raies, mais aussi poissons, calmars et crustacés.", f:"Sa tête en forme de marteau porte des capteurs qui détectent les champs électriques des proies enfouies."},
-  'Mobula birostris':{t:"Jusqu'à 7 m d'envergure environ.", a:"Zooplancton filtré grâce à ses grandes nageoires céphaliques.", f:"La femelle ne donne naissance qu'à un seul petit par portée."},
-  'Epinephelus marginatus':{t:"Jusqu'à environ 1,5 m.", a:"Poulpes, crabes et poissons, chassés à l'affût.", f:"Il naît femelle et devient mâle en vieillissant."},
-  'Thunnus thynnus':{t:"Jusqu'à environ 3 m, exceptionnellement plus.", a:"Poissons (sardines, maquereaux), calmars, crustacés.", f:"C'est un poisson « à sang chaud » : il maintient ses muscles plus chauds que l'eau."},
-  'Mola mola':{t:"Jusqu'à plus de 3 m et plus d'une tonne.", a:"Surtout des méduses et des salpes.", f:"Sa grande nageoire dorsale qui dépasse de l'eau le fait souvent confondre avec un requin."},
-  'Hippocampus guttulatus':{t:"Jusqu'à environ 20 cm.", a:"Petits crustacés aspirés avec son museau en tube.", f:"C'est le mâle qui porte les œufs dans une poche ventrale jusqu'à la naissance."},
-  'Salmo salar':{t:"Jusqu'à environ 1,5 m.", a:"Insectes en rivière ; poissons et crustacés en mer.", f:"Après des années en mer, il retrouve la rivière où il est né pour s'y reproduire."},
-  'Amphiprion ocellaris':{t:"Environ 8 à 11 cm.", a:"Plancton et algues.", f:"Si la femelle du groupe meurt, le plus grand mâle devient femelle."},
-  'Balaenoptera musculus':{t:"Jusqu'à plus de 30 m.", a:"Presque exclusivement du krill, jusqu'à plusieurs tonnes par jour.", f:"Ses appels figurent parmi les sons les plus puissants du règne animal."},
-  'Megaptera novaeangliae':{t:"Environ 14 à 16 m.", a:"Krill et petits poissons en bancs.", f:"Les mâles produisent de longs chants qui évoluent au fil des saisons."},
-  'Physeter macrocephalus':{t:"Jusqu'à environ 16 à 18 m pour les mâles.", a:"Surtout des calmars, y compris des calmars géants.", f:"C'est l'un des plongeurs les plus profonds parmi les mammifères."},
-  'Orcinus orca':{t:"Jusqu'à environ 9 m.", a:"Selon les populations : poissons, phoques, manchots ou autres cétacés.", f:"Les scientifiques pensent que les orques forment peut-être plusieurs espèces distinctes."},
-  'Monodon monoceros':{t:"Environ 4 à 5 m, sans compter la défense du mâle.", a:"Poissons, calmars et crevettes des eaux froides.", f:"La « corne » du narval est en réalité une dent qui traverse sa lèvre."},
-  'Tursiops truncatus':{t:"Jusqu'à 3,8 m et 600 kg pour les mâles.", a:"Poissons, calmars et crevettes.", f:"Les groupes viennent parfois en aide à un dauphin blessé pour le maintenir en surface."},
-  'Phocoena sinus':{t:"Environ 1,5 m : c'est le plus petit cétacé.", a:"Petits poissons et calmars.", f:"Il n'en reste qu'une dizaine d'individus au plus, ce qui en fait le mammifère marin le plus rare."},
-  'Monachus monachus':{t:"Environ 2,5 m et jusqu'à 300 kg environ.", a:"Poissons, poulpes et calmars.", f:"Pour échapper au dérangement humain, il met bas dans des grottes marines."},
-  'Enhydra lutris':{t:"Jusqu'à environ 1,5 m et 40 kg.", a:"Oursins, crabes, moules et palourdes.", f:"Elle a la fourrure la plus dense du monde animal et utilise des pierres pour casser les coquillages."},
-  'Dugong dugon':{t:"Environ 3 m.", a:"Herbes marines (phanérogames).", f:"C'est le seul membre encore vivant de sa famille, les Dugongidés."},
-  'Trichechus manatus':{t:"Environ 3 m et 400 à 550 kg.", a:"Plantes aquatiques, en eau douce comme en eau salée.", f:"La gestation dure au moins 12 mois, pour un seul petit."},
-  'Octopus vulgaris':{t:"Jusqu'à environ 1,8 m bras compris et 10 kg.", a:"Crabes, coquillages et petits poissons.", f:"Il peut régénérer un bras perdu et utilise des objets pour se cacher."},
-  'Sepia officinalis':{t:"Jusqu'à environ 45 cm de manteau et 4 kg.", a:"Crabes, crevettes et poissons, capturés avec ses deux longs tentacules.", f:"La couleur « sépia » doit son nom à l'encre de la seiche."},
-  'Architeuthis dux':{t:"Environ 10 à 13 m tentacules compris.", a:"Poissons et autres calmars des grandes profondeurs.", f:"Ses yeux, d'environ 25 cm, sont parmi les plus grands du règne animal."},
-  'Pinna nobilis':{t:"Jusqu'à environ 1 m.", a:"Plancton et particules filtrés dans l'eau.", f:"Ses filaments d'attache servaient autrefois à tisser la « soie de mer »."},
-  'Tridacna gigas':{t:"Jusqu'à environ 1,4 m et plus de 300 kg.", a:"Les sucres produits par les algues qui vivent dans ses tissus, plus le plancton qu'il filtre.", f:"Son manteau coloré abrite des algues qui font de la photosynthèse, comme un corail."},
-  'Nautilus pompilius':{t:"Coquille d'environ 20 cm.", a:"Crustacés et carcasses, repérés à l'odeur.", f:"Il monte et descend en réglant le gaz dans les chambres de sa coquille."},
-  'Haliotis tuberculata':{t:"Environ 10 cm.", a:"Algues broutées sur les rochers.", f:"L'intérieur de sa coquille est tapissé de nacre irisée."},
-  'Mytilus edulis':{t:"Environ 5 à 10 cm.", a:"Plancton et particules filtrés dans l'eau.", f:"Elle s'accroche aux rochers grâce à des filaments très résistants appelés byssus."},
-  'Homarus gammarus':{t:"Environ 40 à 60 cm et jusqu'à 6 kg.", a:"Crabes, mollusques, vers et charognes.", f:"Vivant, il est bleu : il ne devient rouge qu'à la cuisson."},
-  'Palinurus elephas':{t:"Généralement 25 à 40 cm, jusqu'à 60 cm.", a:"Mollusques, oursins et charognes, la nuit.", f:"Contrairement au homard, elle n'a pas de grosses pinces."},
-  'Euphausia superba':{t:"Jusqu'à environ 6 cm.", a:"Phytoplancton et algues poussant sous la glace.", f:"Sa masse totale serait l'une des plus importantes de toutes les espèces animales sauvages."},
-  'Cancer pagurus':{t:"Carapace jusqu'à environ 25 cm de large.", a:"Mollusques, crustacés et charognes, surtout la nuit.", f:"On le reconnaît à sa carapace au bord « en croûte de tarte » et à ses pinces à bout noir."},
-  'Paralithodes camtschaticus':{t:"Jusqu'à 1,8 m d'envergure de pattes et près de 13 kg.", a:"Mollusques, vers, oursins et étoiles de mer.", f:"Introduit en mer de Barents, il s'y est répandu jusqu'aux côtes de Norvège."},
-  'Carcinus maenas':{t:"Carapace d'environ 6 à 9 cm.", a:"Coquillages, petits crabes, vers et même petits poissons.", f:"Il supporte de grandes variations de température et de salinité, ce qui l'aide à envahir de nouvelles côtes."}
-};
+/* Les fiches locales ont été retirées : l'atlas lit désormais les espèces réelles du monde (OBIS + WoRMS). */
+const especes = {};
+const extra = {};
 const campagnes = [
   {t:"Décennie des Nations unies pour les sciences océaniques", phase:'now', when:'2021 – 2030', org:"Nations unies, coordonnée par la Commission océanographique intergouvernementale de l'UNESCO", quoi:"Un programme mondial pour mieux connaître l'océan, de la surface aux grands fonds, et en faire profiter le développement durable.", agir:"Suivre les projets de la Décennie, partager les observations et travaux de la communauté OCEANOVA."},
   {t:"Journée mondiale de l'océan", phase:'next', when:'8 juin 2027', org:"Nations unies (journée officielle depuis 2009)", quoi:"Chaque 8 juin, une journée pour sensibiliser le public à l'importance de l'océan et à sa protection.", agir:"Préparer une action de sensibilisation : exposition, présentation d'espèces de l'atlas, sortie en bord de mer."},
@@ -502,7 +442,9 @@ const store = {
 };
 let member = store.get('membre', null);
 if (member && !roles[member.role]) member = null;
-let favs = new Set(store.get('favoris', []));
+/* Favoris : espèces du catalogue mondial (identifiant WoRMS), gardées sur cet appareil */
+let favs = new Map(store.get('favoris-especes', []).map(f => [String(f.id), f]));
+const saveFavs = () => store.set('favoris-especes', [...favs.values()]);
 let observations = store.get('observations', []);
 let mesFiches = store.get('fiches', []);
 const photoGet = k => { try{ return localStorage.getItem('oceanova-photo:'+k); }catch(e){ return null; } };
@@ -552,10 +494,13 @@ const scene = `<svg viewBox="0 0 500 400" role="img" aria-label="Illustration d'
   <g class="fish b" fill="#7cc4ff"><use href="#f" transform="translate(380 90) scale(-1.2 1.2)"/><use href="#f" transform="translate(420 120) scale(-.8 .8)"/></g>
   <g fill="#fff" opacity=".55"><circle cx="160" cy="80" r="4"/><circle cx="170" cy="55" r="3"/><circle cx="163" cy="32" r="2"/><circle cx="350" cy="230" r="3"/><circle cx="356" cy="210" r="2"/></g></svg>`;
 
-const infosPratiques = `<dl class="facts">${['Téléphone','Email','Zone','Réseaux'].map(k => `<div><dt>${k}</dt><dd><span class="todo">À compléter</span></dd></div>`).join('')}</dl>`;
+const CONTACT = {tel: '+225 05 46 12 45 59', telHref: 'tel:+2250546124559', email: 'boubacarzara10@gmail.com'};
+const infosPratiques = `<dl class="facts">
+  <div><dt>Téléphone</dt><dd><a href="${CONTACT.telHref}">${CONTACT.tel}</a></dd></div>
+  <div><dt>Email</dt><dd><a href="mailto:${CONTACT.email}">${CONTACT.email}</a></dd></div>
+  ${['Zone','Réseaux'].map(k => `<div><dt>${k}</dt><dd><span class="todo">À compléter</span></dd></div>`).join('')}</dl>`;
 
 function vLanding(){
-  const all = allSpecies(), threatened = all.filter(e => isThreat(e.st)).length;
   return `
   <section class="hero" aria-labelledby="h1">
     <div class="hero-in">
@@ -580,8 +525,8 @@ function vLanding(){
     <p class="muted" style="margin-top:6px">Une fois inscrit avec votre statut, vous accédez à :</p>
     <div class="stats">
       ${TOT && TOT.total_especes ? `<div class="stat"><b>${fmtK(TOT.total_especes)}</b><span>espèces marines réelles (OBIS)</span></div>` : ''}
-      <div class="stat"><b>${all.length}</b><span>fiches détaillées</span></div>
-      <div class="stat"><b>${threatened}</b><span>espèces menacées suivies</span></div>
+      ${TOT && TOT.total_liste_rouge ? `<div class="stat"><b>${fmt(TOT.total_liste_rouge)}</b><span>espèces protégées (Liste rouge)</span></div>` : ''}
+      <div class="stat"><b>5</b><span>questions de quiz chaque jour</span></div>
       <div class="stat"><b>${campagnes.length}</b><span>campagnes à rejoindre</span></div>
     </div>
     <p style="margin-top:20px"><button class="btn" data-join>Créer mon espace</button></p>
@@ -603,8 +548,9 @@ function vHow(){
 /* Actions par statut : ce qui fonctionne est actif, le reste est marqué « Prévu » */
 const ACTIONS = {
   atlas:{t:"Explorer l'atlas", d:'Des dizaines de milliers d’espèces marines', i:I.book, href:'#atlas'},
-  fav:{t:'Mes favoris', d:'Les espèces que vous suivez', i:I.heart, href:'#atlas-favoris'},
-  prot:{t:'Espèces protégées', d:'Liste rouge UICN, en direct', i:I.heart, href:'#protegees'},
+  fav:{t:'Mes favoris', d:'Les espèces que vous suivez', i:I.heart, href:'#favoris'},
+  quiz:{t:'Quiz du jour', d:'5 questions sur les espèces marines', i:I.eye, href:'#quiz'},
+  prot:{t:'Espèces protégées', d:'Liste rouge UICN, en direct', i:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', href:'#protegees'},
   camp:{t:'Campagnes de sensibilisation', d:'Rendez-vous en cours et à venir', i:I.cal, href:'#campagnes'},
   obs:{t:'Soumettre une observation', d:'Espèce, lieu, date, photo', i:I.cam, open:'obs'},
   fiche:{t:'Ajouter une fiche espèce', d:"Enrichir l'atlas", i:I.plus, open:'fiche'},
@@ -613,37 +559,38 @@ const ACTIONS = {
   recherche:{t:'Publier une recherche', d:'Articles, documents, études de cas', i:I.flask, planned:true},
   projets:{t:'Encadrer un projet', d:'Suivi des étudiants, sujets de recherche', i:I.users, planned:true}
 };
-const ROLE_ACTIONS = {visiteur:['atlas','prot','camp','fav'], etudiant:['obs','atlas','prot','camp','travaux','terrain'], professeur:['fiche','atlas','prot','recherche','projets','camp']};
+const ROLE_ACTIONS = {visiteur:['quiz','atlas','prot','camp','fav'], etudiant:['quiz','obs','atlas','prot','camp','travaux','terrain'], professeur:['quiz','fiche','atlas','prot','recherche','projets','camp']};
 const actionHTML = k => { const a = ACTIONS[k];
   const inner = `<span class="ai">${ico24(a.i)}</span><span style="flex:1"><strong>${a.t}</strong><small>${a.d}</small></span>${a.planned?'<span class="tag planned">Prévu</span>':ico24(I.chev)}`;
   if (a.planned) return `<div class="action" aria-disabled="true">${inner}</div>`;
-  const href = k === 'atlas' && API ? '#catalogue' : a.href;
+  const href = k === 'atlas' ? '#catalogue' : a.href;
   return href ? `<a class="action" href="${href}">${inner}</a>` : `<button class="action" type="button" data-open="${a.open}">${inner}</button>`; };
 
 function vHome(){
-  const r = roles[member.role], all = allSpecies();
-  const day = Math.floor(Date.now() / 864e5), spot = all[day % all.length];
+  const r = roles[member.role];
   const next = campagnes.map(c => ({c, d: daysUntil(c.when)})).filter(o => o.d !== null && o.d >= 0).sort((a,b) => a.d - b.d)[0];
-  const favList = all.filter(e => favs.has(e.id)).slice(0, 4);
+  const favList = [...favs.values()].slice(-4).reverse();
+  const qd = quizDone(), st = quizStreak();
   return `<div class="screen">
     <div class="hello"><h1>${member.name ? 'Bonjour, ' + esc(member.name) : 'Bienvenue'}</h1><span class="role">${r.label}</span></div>
     <p class="muted" style="margin-top:8px;max-width:62ch">${r.desc}</p>
     <div class="stats">
-      ${TOT && TOT.total_especes ? `<a class="stat" href="#catalogue" style="text-decoration:none"><b>${fmtK(TOT.total_especes)}</b><span>espèces marines à explorer</span></a>` : `<a class="stat" href="#atlas" style="text-decoration:none"><b>${all.length}</b><span>espèces dans l'atlas</span></a>`}
-      ${TOT && TOT.total_liste_rouge ? `<a class="stat" href="#protegees" style="text-decoration:none"><b>${fmtK(TOT.total_liste_rouge)}</b><span>espèces protégées (Liste rouge)</span></a>` : `<a class="stat" href="#atlas-menacees" style="text-decoration:none"><b>${all.filter(e => isThreat(e.st)).length}</b><span>menacées</span></a>`}
+      <a class="stat" href="#catalogue" style="text-decoration:none"><b>${TOT && TOT.total_especes ? fmtK(TOT.total_especes) : '…'}</b><span>espèces marines à explorer</span></a>
+      <a class="stat" href="#protegees" style="text-decoration:none"><b>${TOT && TOT.total_liste_rouge ? fmt(TOT.total_liste_rouge) : '…'}</b><span>espèces protégées</span></a>
       ${member.role === 'etudiant'
         ? `<div class="stat"><b>${observations.length}</b><span>observations</span></div>`
-        : member.role === 'professeur' ? `<div class="stat"><b>${mesFiches.length}</b><span>fiches ajoutées</span></div>`
-        : `<a class="stat" href="#atlas-favoris" style="text-decoration:none"><b>${favs.size}</b><span>favoris</span></a>`}
+        : member.role === 'professeur' ? `<a class="stat" href="#atlas" style="text-decoration:none"><b>${mesFiches.length}</b><span>fiches ajoutées</span></a>`
+        : `<a class="stat" href="#favoris" style="text-decoration:none"><b>${favs.size}</b><span>favoris</span></a>`}
     </div>
+    <section class="sec"><div class="sec-h"><h2>Quiz du jour</h2>${st ? `<span class="tag">Série : ${st} jour${st > 1 ? 's' : ''}</span>` : ''}</div>
+      <a class="card qz-card" href="#quiz">
+        <span class="ai">${ico24(I.eye)}</span>
+        <span style="flex:1"><strong>${qd ? `Fait aujourd'hui : ${qd.score} / ${qd.total}` : '5 questions sur les espèces marines'}</strong>
+        <small class="muted">${qd ? 'Revoir les réponses · un nouveau quiz demain' : 'Noms, groupes et statuts de protection, tirés des données réelles'}</small></span>
+        <span class="btn sm">${qd ? 'Revoir' : 'Jouer'}</span></a></section>
     <section class="sec"><div class="sec-h"><h2>Vos actions</h2></div>
-      <div class="grid g2">${ROLE_ACTIONS[member.role].map(actionHTML).join('')}</div></section>
-    <section class="sec"><div class="sec-h"><h2>Espèce du jour</h2><a href="#atlas">Tout l'atlas</a></div>
-      <a class="card spot" href="#espece-${spot.id}">
-        <div class="sp-hero" style="aspect-ratio:4/3;border-radius:14px"${photoGet(spot.s) ? '' : ` data-hero="${esc(spot.s)}" data-small="1"`}>${photoGet(spot.s) ? `<img src="${photoGet(spot.s)}" alt="">` : icon(groupOf(spot.g).icon, 56, 1.2)}</div>
-        <div><span class="tag">${groupOf(spot.g).title}</span><h3 style="font-size:22px;margin-top:8px">${esc(spot.n)}</h3><span class="bin">${esc(spot.s)}</span>
-          <p style="margin-top:8px">${stBadge(spot)}</p>${spot.x.f ? `<p class="muted" style="margin-top:10px">${spot.x.f}</p>` : ''}</div>
-      </a></section>
+      <div class="grid g2">${ROLE_ACTIONS[member.role].filter(k => k !== 'quiz').map(actionHTML).join('')}</div></section>
+    <section class="sec" id="spotSec" hidden><div class="sec-h"><h2>Espèce protégée du jour</h2><a href="#protegees">Toutes</a></div><div id="spot"></div></section>
     ${next ? `<section class="sec"><div class="sec-h"><h2>Prochaine campagne</h2><a href="#campagnes">Toutes</a></div>
       <a class="card" href="#campagnes" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;text-decoration:none">
         <div class="countdown"><b>${next.d}</b><span class="muted">jour${next.d>1?'s':''}</span></div>
@@ -652,7 +599,37 @@ function vHome(){
     ${member.role === 'etudiant' ? `<section class="sec"><div class="sec-h"><h2>Mes observations</h2></div>
       <div class="card">${observations.length ? observations.slice().reverse().map(o => `<div class="obs">${o.photo ? `<img src="${o.photo}" alt="">` : ''}<div><strong>${esc(o.n)}</strong> <span class="muted small">· ${esc(o.date)} · ${esc(o.place)}</span>${o.notes ? `<p class="small" style="margin-top:4px">${esc(o.notes)}</p>` : ''}</div></div>`).join('')
         : `<p class="muted">Aucune observation pour l'instant.</p><p style="margin-top:12px"><button class="btn sm" data-open="obs">Soumettre une observation</button></p>`}</div></section>` : ''}
-    ${favList.length ? `<section class="sec"><div class="sec-h"><h2>Mes favoris</h2><a href="#atlas-favoris">Voir tout</a></div><div class="list">${favList.map(rowHTML).join('')}</div></section>` : ''}
+    ${favList.length ? `<section class="sec"><div class="sec-h"><h2>Mes favoris</h2><a href="#favoris">Voir tout</a></div><div class="list">${favList.map(favRowHTML).join('')}</div></section>` : ''}
+  </div>`;
+}
+/* Espèce protégée du jour : tirée de la Liste rouge (OBIS), la même pour tous ce jour-là */
+async function loadSpot(){
+  if (!API) return;
+  try {
+    const j = await apiGet('/api/protegees?groupe=tous&zone=monde&page=0');
+    const list = j.especes.filter(e => e.nom_fr); if (!list.length || !$('#spot')) return;
+    const e = list[Math.floor(Date.now() / 864e5) % list.length];
+    $('#spot').innerHTML = `<a class="card spot" href="#taxon-${e.id}">
+      <div class="sp-hero" style="aspect-ratio:4/3;border-radius:14px" data-hero="${esc(e.nom_scientifique)}" data-small="1">${icon(catIcon('poissons'), 56, 1.2)}</div>
+      <div><span class="tag">Liste rouge UICN</span><h3 style="font-size:22px;margin-top:8px">${esc(cap(e.nom_fr))}</h3><span class="bin">${esc(e.nom_scientifique)}</span>
+        <p style="margin-top:8px"><span class="st ${statuts[e.uicn].cls}">${statuts[e.uicn].label}</span></p>
+        <p class="muted small" style="margin-top:10px">${esc([e.classe, e.famille, e.occurrences_obis != null ? fmt(e.occurrences_obis) + ' observations publiées dans OBIS' : ''].filter(Boolean).join(' · '))}</p></div></a>`;
+    $('#spotSec').hidden = false; hydratePhotos($('#spot'));
+  } catch (e) {}
+}
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+function favRowHTML(f){
+  return `<a class="row" href="#taxon-${f.id}">
+    <span class="thumb" data-ph="${esc(f.s)}">${icon(catIcon('poissons'), 34, 1.3)}</span>
+    <span class="txt"><h3>${esc(f.n || f.s)}</h3><span class="bin">${esc(f.s)}</span>${f.uicn && statuts[f.uicn] ? `<span class="st ${statuts[f.uicn].cls}">${statuts[f.uicn].label}</span>` : ''}</span>
+    <button class="icon-btn fav" type="button" data-tfav="${f.id}" aria-pressed="true" aria-label="Retirer des favoris : ${esc(f.n || f.s)}">${ico24(I.heart)}</button></a>`;
+}
+function vFavoris(){
+  const list = [...favs.values()].reverse();
+  return `<div class="screen"><h1>Mes favoris</h1>
+    <p class="muted" style="margin-top:8px">Les espèces que vous suivez, gardées sur cet appareil.</p>
+    ${list.length ? `<div class="list sec">${list.map(favRowHTML).join('')}</div>`
+      : `<div class="card sec"><p class="muted">Aucun favori pour l'instant. Ouvrez la fiche d'une espèce du catalogue et touchez le cœur pour la suivre.</p><p style="margin-top:12px"><a class="btn sm" href="#catalogue">Explorer l'atlas</a></p></div>`}
   </div>`;
 }
 
@@ -660,18 +637,18 @@ function rowHTML(e){
   return `<a class="row" href="#espece-${e.id}">
     <span class="thumb"${photoGet(e.s) || !isBinomial(e.s) ? '' : ` data-ph="${esc(e.s)}"`}>${thumbHTML(e)}</span>
     <span class="txt"><h3>${esc(e.n)}</h3><span class="bin">${esc(e.s)}</span>${stBadge(e)}${e.mine ? ' <span class="mine">Ajoutée par vous</span>' : ''}</span>
-    <button class="icon-btn fav" type="button" data-fav="${e.id}" aria-pressed="${favs.has(e.id)}" aria-label="${favs.has(e.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'} : ${esc(e.n)}">${ico24(I.heart)}</button>
   </a>`;
 }
 
 let atlasQ = '';
 function vAtlas(filter){
   const all = allSpecies();
-  const counts = {tous: all.length, menacees: all.filter(e => isThreat(e.st)).length, favoris: all.filter(e => favs.has(e.id)).length};
+  const counts = {tous: all.length};
   Object.keys(groups).forEach(k => counts[k] = all.filter(e => e.g === k).length);
-  const chips = [['tous','Toutes'], ...Object.entries(groups).map(([k,g]) => [k, g.title]), ['menacees','Menacées'], ['favoris','Favoris']];
+  const chips = [['tous','Toutes'], ...Object.entries(groups).map(([k,g]) => [k, g.title])];
   return `<div class="screen">
-    <h1>Atlas des espèces</h1>${segHTML('fiches')}
+    <h1>Mes fiches</h1>${segHTML('fiches')}
+    <p class="muted" style="margin-top:4px">Les fiches que vous avez rédigées sur cet appareil.</p>
     <div class="searchbar">
       <label class="search">${ico24(I.search)}<input type="search" id="q" value="${esc(atlasQ)}" placeholder="Nom commun ou scientifique" autocomplete="off" aria-label="Rechercher une espèce"></label>
       <div class="chips" role="group" aria-label="Filtrer">${chips.map(([k,l]) => `<button class="chip" type="button" data-filter="${k}" aria-pressed="${k===filter}">${l}<span class="n">${counts[k]}</span></button>`).join('')}</div>
@@ -679,7 +656,6 @@ function vAtlas(filter){
     <p class="muted small" id="count" style="margin:6px 0 12px"></p>
     <div class="list" id="list"></div>
     <div class="empty" id="empty" hidden></div>
-    <p class="note" style="margin-top:20px">Statuts : Liste rouge mondiale de l'UICN. Tailles : ordres de grandeur arrondis.</p>
     ${member.role === 'professeur' ? `<p style="margin-top:16px"><button class="btn soft" data-open="fiche">${ico24(I.plus)} Ajouter une fiche</button></p>` : ''}
   </div>`;
 }
@@ -688,13 +664,12 @@ function fillAtlas(filter){
   let list = allSpecies();
   if (groups[filter]) list = list.filter(e => e.g === filter);
   else if (filter === 'menacees') list = list.filter(e => isThreat(e.st)).sort((a,b) => ['CR','EN','VU'].indexOf(a.st) - ['CR','EN','VU'].indexOf(b.st));
-  else if (filter === 'favoris') list = list.filter(e => favs.has(e.id));
   if (q) list = list.filter(e => (e.n + ' ' + e.s).toLowerCase().includes(q));
   $('#list').innerHTML = list.map(rowHTML).join('');
   $('#count').textContent = list.length + (list.length > 1 ? ' espèces' : ' espèce');
   hydratePhotos($('#list'));
   const em = $('#empty'); em.hidden = list.length > 0;
-  em.innerHTML = filter === 'favoris' && !q ? 'Aucun favori pour l’instant. Touchez le cœur d’une espèce pour la suivre.' : 'Aucune espèce ne correspond à cette recherche.';
+  em.innerHTML = !allSpecies().length ? 'Aucune fiche pour l’instant. Utilisez « Ajouter une fiche » pour en rédiger une.' : 'Aucune fiche ne correspond à cette recherche.';
 }
 
 function vSpecies(id){
@@ -709,7 +684,6 @@ function vSpecies(id){
       <label class="upl">${ico24(I.cam)}<span>${ph ? 'Changer ma photo' : 'Ajouter ma photo'}</span><input type="file" accept="image/*" data-up="${esc(e.s)}"></label></div>
     <div class="sp-title">
       <div><span class="tag">${groupOf(e.g).title}</span><h1 id="spT" style="margin-top:10px">${esc(e.n)}</h1><span class="bin">${esc(e.s)}</span>${e.mine ? '<span class="mine">Ajoutée par vous</span>' : ''}</div>
-      <button class="icon-btn fav" style="position:static" type="button" data-fav="${e.id}" aria-pressed="${favs.has(e.id)}" aria-label="${favs.has(e.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${ico24(I.heart)}</button>
     </div>
     <div class="sp-grid">
       <div class="grid" style="gap:16px">
@@ -764,12 +738,13 @@ function vProfile(){
     <div class="prof"><span class="avatar">${esc(initials(member.name))}</span><div><h1 style="font-size:26px">${esc(member.name || 'Membre OCEANOVA')}</h1><span class="role" style="margin-top:6px">${r.label}</span></div></div>
     <section class="sec card"><ul class="menu">
       <li><button type="button" data-join>Changer de statut ou de prénom ${ico24(I.swap)}</button></li>
-      <li><a href="#atlas-favoris">Mes favoris <span class="muted">${favs.size} ${ico24(I.chev)}</span></a></li>
+      <li><a href="#favoris">Mes favoris <span class="muted">${favs.size} ${ico24(I.chev)}</span></a></li>
+      <li><a href="#quiz">Quiz du jour <span class="muted">${quizStreak() ? 'série : ' + quizStreak() + ' j ' : ''}${ico24(I.chev)}</span></a></li>
       <li><a href="#comment-ca-marche">Comment ça marche ${ico24(I.chev)}</a></li>
       <li><button type="button" id="logout" class="danger">Se déconnecter ${ico24(I.out)}</button></li>
     </ul></section>
     <section class="sec"><h2 style="margin-bottom:12px">Infos pratiques</h2><div class="card">${infosPratiques}</div></section>
-    <section class="sec"><h2 style="margin-bottom:12px">À propos des données</h2><div class="card"><p class="muted">Les statuts de protection proviennent de la Liste rouge mondiale de l'UICN. Les tailles sont des ordres de grandeur arrondis. Version de démonstration : profil, favoris, observations et photos restent sur cet appareil.</p></div></section>
+    <section class="sec"><h2 style="margin-bottom:12px">À propos des données</h2><div class="card"><p class="muted">Les espèces sont lues en direct dans OBIS (observations publiées) et WoRMS (noms et classification) ; les statuts de protection sont ceux de la Liste rouge de l'UICN transmis par OBIS ; les photos viennent d'iNaturalist, sous licence libre et créditées. Version de démonstration : profil, favoris, quiz, observations et fiches restent sur cet appareil.</p></div></section>
   </div>`;
 }
 
@@ -814,20 +789,19 @@ async function apiGet(p){
   if (j && j.ok) API = j;
 }).catch(() => {}).finally(() => {
   apiPending = false;
-  if (/^#(catalogue|taxon-|labo|protegees)/.test(location.hash)) route();
+  if (/^#(catalogue|taxon-|protegees|quiz|accueil)?$|^#(taxon-)/.test(location.hash)) route();
   if (API) { syncAtlasLink(); hydratePhotos($('#ecran')); apiGet('/api/totaux').then(j => { TOT = j; if (!location.hash || /^#(accueil|catalogue)?$/.test(location.hash)) route(); else paintChipsCounts(); }).catch(() => {}); }
 });
 let TOT = null;           // totaux OBIS par groupe (monde entier)
 const totOf = k => { const g = TOT && TOT.groupes.find(x => x.groupe === k); return g ? g.especes : null; };
-function syncAtlasLink(){ const a = document.querySelector('.tabbar [data-tab=atlas]'); if (a) a.setAttribute('href', API ? '#catalogue' : '#atlas'); }
+function syncAtlasLink(){ const a = document.querySelector('.tabbar [data-tab=atlas]'); if (a) a.setAttribute('href', '#catalogue'); }
 function paintChipsCounts(){ document.querySelectorAll('[data-cat-g]').forEach(b => { const n = totOf(b.dataset.catG); if (n != null && !b.querySelector('.n')) b.insertAdjacentHTML('beforeend', `<span class="n">${fmt(n)}</span>`); }); }
 const pendingHTML = active => `<div class="screen"><h1>Atlas des espèces</h1>${segHTML(active)}<p class="muted" style="margin-top:18px">Connexion au serveur OCEANOVA…</p></div>`;
 
 const segHTML = active => `<div class="seg" role="tablist" aria-label="Source de l'atlas">
   <a role="tab" href="#catalogue" aria-selected="${active === 'catalogue'}">Monde${TOT && TOT.total_especes ? ` <span class="n">${fmtK(TOT.total_especes)}</span>` : ''}</a>
   <a role="tab" href="#protegees" aria-selected="${active === 'protegees'}">Protégées${TOT && TOT.total_liste_rouge ? ` <span class="n">${fmtK(TOT.total_liste_rouge)}</span>` : ''}</a>
-  <a role="tab" href="#labo" aria-selected="${active === 'labo'}">Laboratoire</a>
-  <a role="tab" href="#atlas" aria-selected="${active === 'fiches'}">Fiches <span class="n">${allSpecies().length}</span></a></div>`;
+  ${member && member.role === 'professeur' ? `<a role="tab" href="#atlas" aria-selected="${active === 'fiches'}">Mes fiches <span class="n">${allSpecies().length}</span></a>` : ''}</div>`;
 
 function vCatalogue(){
   if (!API && apiPending) return pendingHTML('catalogue');
@@ -919,7 +893,8 @@ async function loadTaxon(id){
       <span class="tag">${esc([t.classe, t.famille].filter(Boolean).join(' · ') || 'Catalogue mondial')}</span>
       <h1 id="spT" style="margin-top:10px">${esc(t.nom_fr || t.nom_scientifique)}</h1>
       <span class="bin">${esc(t.nom_scientifique)}${t.autorite ? ` <span style="font-style:normal">${esc(t.autorite)}</span>` : ''}</span>
-    </div></div>
+    </div>
+    <button class="icon-btn fav" style="position:static" type="button" data-tfav="${t.id}" data-n="${esc(cap(t.nom_fr || ''))}" data-s="${esc(t.nom_scientifique)}" data-uicn="${esc(t.uicn || '')}" aria-pressed="${favs.has(String(t.id))}" aria-label="${favs.has(String(t.id)) ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${ico24(I.heart)}</button></div>
     ${t.statut_worms && t.statut_worms !== 'accepted' && t.nom_valide ? `<div class="card" style="margin-top:14px">Nom non retenu par WoRMS. Nom valide : <a href="#taxon-${t.id_valide}"><em>${esc(t.nom_valide)}</em></a></div>` : ''}
     <div class="sp-grid">
       <div class="grid" style="gap:16px">
@@ -947,138 +922,6 @@ async function loadTaxon(id){
     </div>`;
   box.removeAttribute('aria-busy');
   hydratePhotos(box);
-}
-
-
-/* ===== Laboratoire TAXONOMIA AI (catalogue vérifié, via le serveur OCEANOVA) ===== */
-const labo = {q: '', page: 1, items: [], suivante: false, total: null, loading: false, err: null};
-
-function vLabo(){
-  if (!API && apiPending) return pendingHTML('labo');
-  if (!API || !API.labo) return `<div class="screen"><h1>Atlas des espèces</h1>${segHTML('labo')}
-    <div class="card" style="margin-top:16px"><h2 style="font-size:18px">Catalogue du laboratoire TAXONOMIA AI</h2>
-    <p class="muted" style="margin-top:8px">Les espèces importées et vérifiées par le laboratoire TAXONOMIA. Ce catalogue fonctionne dans la version en ligne de l'application, reliée à son serveur.</p></div></div>`;
-  return `<div class="screen"><h1>Atlas des espèces</h1>${segHTML('labo')}
-    <div class="searchbar"><form class="search" id="laboSearch" role="search">${ico24(I.search)}<input type="search" id="laboQ" value="${esc(labo.q)}" placeholder="Nom scientifique, famille ou classe" autocomplete="off" aria-label="Rechercher dans le catalogue TAXONOMIA"></form></div>
-    <p class="muted small" id="laboInfo" style="margin:6px 0 12px"></p>
-    <div class="list" id="laboList"></div>
-    <div id="laboMore" style="margin-top:16px;text-align:center"></div>
-    <p class="note" style="margin-top:20px">Source : TAXONOMIA AI, laboratoire de recherche sur la biodiversité marine. Chaque espèce y est importée depuis WoRMS par un chercheur ou un taxonomiste, avec ses occurrences OBIS.</p>
-  </div>`;
-}
-function laboRowHTML(e){
-  return `<a class="row" href="#labo-${e.id}">
-    <span class="thumb" data-ph="${esc(e.nom_scientifique)}">${icon('<path d="M4 24c10-12 28-12 36 0-8 12-26 12-36 0z"/><path d="M40 24l8-8v16z"/>', 34, 1.3)}</span>
-    <span class="txt"><h3>${esc(e.nom_commun ? e.nom_commun.charAt(0).toUpperCase() + e.nom_commun.slice(1) : e.nom_scientifique)}</h3>
-      <span class="bin">${esc(e.nom_commun ? e.nom_scientifique : [e.classe, e.famille].filter(Boolean).join(' · '))}</span>
-      <span class="muted small">${e.occurrences != null ? fmt(e.occurrences) + ' occurrence' + (e.occurrences > 1 ? 's' : '') + ' au laboratoire' : ''}</span>${e.sensible ? ' <span class="tag">Espèce sensible</span>' : ''}</span></a>`;
-}
-async function loadLabo(reset){
-  if (!API || !API.labo || labo.loading) return;
-  if (reset) { labo.page = 1; labo.items = []; labo.suivante = false; labo.total = null; }
-  labo.loading = true; labo.err = null; paintLabo();
-  try {
-    const j = await apiGet(`/api/labo/especes?q=${encodeURIComponent(labo.q)}&page=${labo.page}`);
-    labo.items = labo.items.concat(j.especes); labo.suivante = j.suivante; labo.total = j.total;
-  } catch (e) { labo.err = e.message; }
-  labo.loading = false; paintLabo();
-}
-function paintLabo(){
-  const list = $('#laboList'); if (!list) return;
-  list.innerHTML = labo.items.map(laboRowHTML).join('') + (labo.loading ? Array.from({length: 4}, () => '<div class="row skel" aria-hidden="true"><span class="thumb"></span><span class="txt"><span class="bar"></span><span class="bar short"></span></span></div>').join('') : '');
-  hydratePhotos(list);
-  $('#laboInfo').textContent = labo.err ? labo.err
-    : labo.loading && !labo.items.length ? 'Connexion au laboratoire TAXONOMIA… (jusqu’à une minute s’il était en veille)'
-    : labo.total === 0 ? (labo.q ? `Aucune espèce du laboratoire ne correspond à « ${labo.q} ».` : 'Le laboratoire n’a encore importé aucune espèce.')
-    : `${fmt(labo.items.length)} sur ${fmt(labo.total ?? labo.items.length)} espèce${(labo.total ?? 0) > 1 ? 's' : ''} du laboratoire`;
-  $('#laboMore').innerHTML = labo.err ? '<button class="btn soft" type="button" data-labo-retry>Réessayer</button>'
-    : (!labo.loading && labo.suivante) ? '<button class="btn soft" type="button" data-labo-more>Afficher plus d’espèces</button>' : '';
-}
-
-function vLaboFiche(){
-  return `<article class="screen" id="laboView" aria-busy="true"><div class="sp-hero skel-hero" aria-hidden="true"></div>
-    <p class="muted" style="margin-top:18px">Lecture du laboratoire TAXONOMIA… (jusqu’à une minute s’il était en veille)</p></article>`;
-}
-function mapSVG(points){
-  /* Projection simple (longitude, latitude), sans fond de carte : sert de repli si la carte interactive ne charge pas */
-  const W = 720, H = 360, x = lon => (lon + 180) / 360 * W, y = lat => (90 - lat) / 180 * H;
-  const grid = [-120,-60,0,60,120].map(l => `<line x1="${x(l)}" y1="0" x2="${x(l)}" y2="${H}"/>`).join('') + [-60,-30,0,30,60].map(l => `<line x1="0" y1="${y(l)}" x2="${W}" y2="${y(l)}"/>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Positions des occurrences, projection longitude-latitude sans fond de carte" style="width:100%;height:auto;display:block;background:linear-gradient(#0f5277,#0b3d5c);border-radius:14px">
-    <g stroke="rgba(255,255,255,.15)">${grid}</g><g fill="#ff6a2b" fill-opacity=".8">${points.map(([lo, la]) => `<circle cx="${x(lo).toFixed(1)}" cy="${y(la).toFixed(1)}" r="3"/>`).join('')}</g></svg>`;
-}
-let mlPromise = null;
-function loadMapLibre(){
-  if (window.maplibregl) return Promise.resolve();
-  if (mlPromise) return mlPromise;
-  mlPromise = new Promise((ok, ko) => {
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'; document.head.appendChild(css);
-    const s = document.createElement('script'); s.src = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s);
-    setTimeout(() => ko(new Error('délai')), 12000);
-  });
-  return mlPromise;
-}
-async function drawMap(el, points){
-  try {
-    await loadMapLibre();
-    if (!document.body.contains(el)) return;
-    el.innerHTML = ''; el.style.height = '340px';
-    const map = new maplibregl.Map({container: el, style: 'https://demotiles.maplibre.org/style.json', center: [0, 10], zoom: 0.6, attributionControl: true});
-    map.addControl(new maplibregl.NavigationControl({showCompass: false}));
-    map.on('load', () => {
-      map.addSource('occ', {type: 'geojson', data: {type: 'FeatureCollection', features: points.map(c => ({type: 'Feature', geometry: {type: 'Point', coordinates: c}}))}});
-      map.addLayer({id: 'occ', type: 'circle', source: 'occ', paint: {'circle-radius': 4, 'circle-color': '#ff6a2b', 'circle-opacity': .85, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1}});
-      if (points.length) { const b = points.reduce((a, [lo, la]) => [Math.min(a[0], lo), Math.min(a[1], la), Math.max(a[2], lo), Math.max(a[3], la)], [180, 90, -180, -90]);
-        map.fitBounds([[b[0], b[1]], [b[2], b[3]]], {padding: 40, maxZoom: 6, duration: 0}); }
-    });
-  } catch (e) { /* repli : la carte simple reste affichée */ }
-}
-async function loadLaboFiche(id){
-  const box = $('#laboView'); if (!box) return;
-  if (!API && apiPending) return;
-  if (!API || !API.labo) { box.innerHTML = `<h1>Laboratoire TAXONOMIA</h1><p class="muted" style="margin-top:10px">Cette fiche est disponible dans la version en ligne de l'application.</p>`; box.removeAttribute('aria-busy'); return; }
-  let t;
-  try { t = await apiGet('/api/labo/espece/' + id); }
-  catch (e) { if (location.hash !== '#labo-' + id) return; box.innerHTML = `<h1>Fiche indisponible</h1><p class="muted" style="margin-top:10px">${esc(e.message)}</p><p style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" data-taxon-retry>Réessayer</button><a class="btn ghost" href="#labo">Retour au laboratoire</a></p>`; box.removeAttribute('aria-busy'); return; }
-  if (location.hash !== '#labo-' + id) return;
-  const local = allSpecies().find(s => s.s.toLowerCase() === String(t.nom_scientifique).toLowerCase());
-  const nom = t.nom_fr ? t.nom_fr.charAt(0).toUpperCase() + t.nom_fr.slice(1) : t.nom_scientifique;
-  const range = (a, b, u, f = fmt) => a == null && b == null ? 'Non renseigné' : a === b ? `${f(a)}${u}` : `${a == null ? '?' : f(a)} à ${b == null ? '?' : f(b)}${u}`;
-  document.title = nom + ' — OCEANOVA';
-  box.innerHTML = `
-    <div class="sp-hero" data-hero="${esc(t.nom_scientifique)}">${icon('<path d="M4 24c10-12 28-12 36 0-8 12-26 12-36 0z"/><path d="M40 24l8-8v16z"/>', 72, 1.1)}</div>
-    <div class="sp-title"><div>
-      <span class="tag">Laboratoire TAXONOMIA</span>
-      <h1 id="spT" style="margin-top:10px">${esc(nom)}</h1>
-      <span class="bin">${esc(t.nom_scientifique)}${t.autorite ? ` <span style="font-style:normal">${esc(t.autorite)}</span>` : ''}</span>
-    </div></div>
-    ${t.sensible ? `<div class="card" style="margin-top:14px">Espèce sensible : les positions sont floutées (cellules d'environ 110 km) pour protéger l'espèce.</div>` : ''}
-    <section class="card" style="margin-top:16px"><div class="sec-h" style="margin:0 0 10px"><h2 style="font-size:16px">Où l'espèce a été observée</h2><span class="muted small">${t.carte.points.length ? fmt(t.carte.points.length) + ' position' + (t.carte.points.length > 1 ? 's' : '') + (t.carte.floutee ? ' floutée' + (t.carte.points.length > 1 ? 's' : '') : '') : ''}</span></div>
-      <div id="laboMap">${t.carte.points.length ? mapSVG(t.carte.points) : '<p class="muted">Aucune occurrence importée au laboratoire pour cette espèce.</p>'}</div></section>
-    <div class="sp-grid">
-      <div class="grid" style="gap:16px">
-        <dl class="kv">
-          <div><dt>Profondeurs observées</dt><dd>${range(t.profondeur.min, t.profondeur.max, ' m')}</dd></div>
-          <div><dt>Années d'observation</dt><dd>${range(t.annees.min, t.annees.max, '', String)}</dd></div>
-          <div><dt>Occurrences au laboratoire</dt><dd>${t.occurrences != null ? fmt(t.occurrences) : '—'}${t.obis_total != null ? ` <span class="muted small">sur ${fmt(t.obis_total)} dans OBIS</span>` : ''}</dd></div>
-          <div><dt>Milieux</dt><dd>${t.milieux.length ? esc(t.milieux.join(', ')) : 'Non renseigné'}</dd></div>
-        </dl>
-        ${t.classification.length ? `<section class="card"><h2 style="font-size:16px">Classification</h2><ol class="lineage">${t.classification.map(c => `<li><span class="muted small">${esc(rang(c.rang))}</span> ${['Genus','Species','Subspecies'].includes(c.rang) ? `<em>${esc(c.nom)}</em>` : esc(c.nom)}</li>`).join('')}</ol>${t.synonymes ? `<p class="note" style="margin-top:10px">${t.synonymes} synonyme${t.synonymes > 1 ? 's' : ''} enregistré${t.synonymes > 1 ? 's' : ''}.</p>` : ''}</section>` : ''}
-        ${t.jeux_de_donnees.length ? `<section class="card"><h2 style="font-size:16px">Jeux de données OBIS</h2><ul style="margin:8px 0 0;padding-left:1.1em">${t.jeux_de_donnees.map(d => `<li>${esc(d.titre || 'Sans titre')} <span class="muted small">(${fmt(d.occurrences)})</span></li>`).join('')}</ul></section>` : ''}
-      </div>
-      <div class="grid" style="gap:16px">
-        ${local ? `<a class="action" href="#espece-${local.id}"><span class="ai">${ico24(I.book)}</span><span style="flex:1"><strong>Fiche détaillée OCEANOVA</strong><small>Habitat, rôle, menaces, statut UICN</small></span>${ico24(I.chev)}</a>` : ''}
-        ${t.aphia_id ? `<a class="action" href="#taxon-${t.aphia_id}"><span class="ai">${ico24(I.search)}</span><span style="flex:1"><strong>Voir dans le catalogue mondial</strong><small>WoRMS + OBIS en direct</small></span>${ico24(I.chev)}</a>` : ''}
-        ${t.noms_communs.length ? `<section class="card"><h2 style="font-size:16px">Noms communs</h2><p style="margin-top:8px">${t.noms_communs.map(v => `${esc(v.nom)} <span class="muted small">(${esc(v.langue || '?')})</span>`).join(' · ')}</p></section>` : ''}
-        <section class="card"><h2 style="font-size:16px">Sources et limites</h2>
-          <div class="links">${t.liens.worms ? `<a class="btn soft sm" href="${esc(t.liens.worms)}" target="_blank" rel="noopener">WoRMS ${ico24(I.ext)}</a>` : ''}${t.liens.obis ? `<a class="btn soft sm" href="${esc(t.liens.obis)}" target="_blank" rel="noopener">OBIS ${ico24(I.ext)}</a>` : ''}${t.liens.taxonomia ? `<a class="btn soft sm" href="${esc(t.liens.taxonomia)}" target="_blank" rel="noopener">TAXONOMIA ${ico24(I.ext)}</a>` : ''}</div>
-          ${t.limites.length ? `<ul class="note" style="margin:12px 0 0;padding-left:1.1em">${t.limites.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
-          <p class="note" style="margin-top:10px">Fiche WoRMS lue par le laboratoire${t.lu_worms_le ? ' le ' + new Date(t.lu_worms_le).toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'}) : ''}.</p></section>
-        ${member && member.role === 'etudiant' ? `<button class="btn block" type="button" data-open="obs" data-sp="${esc(t.nom_scientifique)}" data-spn="${esc(nom)}">${ico24(I.cam)} J'ai observé cette espèce</button>` : ''}
-      </div>
-    </div>`;
-  box.removeAttribute('aria-busy');
-  hydratePhotos(box);
-  if (t.carte.points.length) drawMap($('#laboMap'), t.carte.points);
 }
 
 
@@ -1202,34 +1045,108 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => { if (e.target.id === 'protZone') { prot.zone = e.target.value; loadProt(true); } });
 
+/* ===== Quiz du jour (questions générées par le serveur à partir d'OBIS, WoRMS et de la Liste rouge) ===== */
+const pad2 = n => String(n).padStart(2, '0');
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+let quizLog = store.get('quiz', {});
+const quizDone = () => quizLog[dayKey()] && quizLog[dayKey()].fini ? quizLog[dayKey()] : null;
+function quizStreak(){
+  let n = 0; const d = new Date();
+  if (!(quizLog[dayKey(d)] && quizLog[dayKey(d)].fini)) d.setDate(d.getDate() - 1);
+  while (quizLog[dayKey(d)] && quizLog[dayKey(d)].fini) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+const qz = {date: null, data: null, err: null, i: 0};
+function vQuiz(){
+  return `<div class="screen" style="max-width:760px"><h1>Quiz du jour</h1>
+    <p class="muted" style="margin-top:6px">${new Date().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'})} · 5 questions, le même quiz pour toute la communauté.</p>
+    <div id="qzBox" class="sec" aria-live="polite"><p class="muted">Préparation du quiz…</p></div></div>`;
+}
+async function loadQuiz(){
+  if (!API && apiPending) return;
+  const box = $('#qzBox'); if (!box) return;
+  if (!API) { box.innerHTML = `<div class="card"><p class="muted">Le quiz est composé à partir des bases scientifiques en direct : il est disponible dans la version en ligne de l'application.</p></div>`; return; }
+  const today = dayKey();
+  if (qz.date !== today || !qz.data) {
+    qz.date = today; qz.data = null; qz.err = null;
+    try { qz.data = await apiGet('/api/quiz?date=' + today); } catch (e) { qz.err = e.message; }
+  }
+  const log = quizLog[today] || (quizLog[today] = {rep: [], score: 0, total: 0, fini: false});
+  qz.i = Math.min(log.rep.length, qz.data ? qz.data.questions.length : 0);
+  paintQuiz();
+}
+function paintQuiz(){
+  const box = $('#qzBox'); if (!box) return;
+  if (qz.err) { box.innerHTML = `<div class="card"><p>${esc(qz.err)}</p><p style="margin-top:12px"><button class="btn sm" type="button" data-qz-retry>Réessayer</button></p></div>`; return; }
+  const Q = qz.data.questions, log = quizLog[qz.date];
+  if (log.fini) {
+    const st = quizStreak();
+    box.innerHTML = `<div class="card qz-end"><span class="qz-score">${log.score}<small>/${log.total}</small></span>
+      <div><h2 style="font-size:20px">${log.score === log.total ? 'Sans faute !' : log.score >= log.total / 2 ? 'Bien joué !' : 'À demain pour la revanche !'}</h2>
+      <p class="muted" style="margin-top:4px">${st ? `Série en cours : ${st} jour${st > 1 ? 's' : ''} d'affilée. ` : ''}Un nouveau quiz sera prêt demain.</p></div></div>
+      <h2 class="sec" style="font-size:18px;margin-bottom:12px">Les réponses</h2>
+      <div class="grid" style="gap:12px">${Q.map((q, i) => `<div class="card qz-rev ${log.rep[i] === q.reponse ? 'ok' : 'ko'}">
+        <p class="small muted">Question ${i + 1} · ${log.rep[i] === q.reponse ? 'bonne réponse' : 'votre réponse : ' + esc(q.choix[log.rep[i]] ?? '—')}</p>
+        <p style="margin-top:4px"><strong>${esc(q.question)}</strong></p>
+        <p style="margin-top:6px">Réponse : <strong>${esc(q.choix[q.reponse])}</strong></p>
+        <p class="muted small" style="margin-top:6px">${esc(q.explication)} <a href="#taxon-${q.espece.id}">Voir la fiche</a></p></div>`).join('')}</div>
+      <p class="note" style="margin-top:16px">${esc(qz.data.source)}</p>`;
+    return;
+  }
+  const q = Q[qz.i], answered = log.rep.length > qz.i, mine = log.rep[qz.i];
+  box.innerHTML = `<div class="qz-prog" aria-hidden="true">${Q.map((_, i) => `<span class="${i < log.rep.length ? (log.rep[i] === Q[i].reponse ? 'ok' : 'ko') : i === qz.i ? 'on' : ''}"></span>`).join('')}</div>
+    <p class="small muted" style="margin-top:10px">Question ${qz.i + 1} sur ${Q.length}</p>
+    <div class="card qz-q">
+      ${q.type === 'plus_menacee' ? '' : `<div class="sp-hero qz-ph" data-hero="${esc(q.espece.nom_scientifique)}" data-small="1">${icon(catIcon('poissons'), 48, 1.2)}</div>`}
+      <h2 style="font-size:20px;line-height:1.35">${esc(q.question)}</h2>
+      <div class="qz-choix" role="group" aria-label="Réponses">${q.choix.map((c, k) => `<button type="button" class="qz-c${answered ? (k === q.reponse ? ' ok' : k === mine ? ' ko' : '') : ''}" data-qz="${k}" ${answered ? 'disabled' : ''}>${esc(c)}</button>`).join('')}</div>
+      ${answered ? `<p class="qz-fb ${mine === q.reponse ? 'ok' : 'ko'}"><strong>${mine === q.reponse ? 'Bonne réponse !' : 'Pas tout à fait.'}</strong> ${esc(q.explication)}</p>
+        <p style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" data-qz-next>${qz.i + 1 < Q.length ? 'Question suivante' : 'Voir mon score'}</button><a class="btn ghost" href="#taxon-${q.espece.id}">Voir la fiche</a></p>` : ''}
+    </div>`;
+  hydratePhotos(box);
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-qz]');
+  if (c && qz.data) { const log = quizLog[qz.date]; if (log.rep.length !== qz.i) return;
+    const k = +c.dataset.qz; log.rep.push(k); if (k === qz.data.questions[qz.i].reponse) log.score++;
+    log.total = qz.data.questions.length; store.set('quiz', quizLog); paintQuiz(); return; }
+  if (e.target.closest('[data-qz-next]')) { const log = quizLog[qz.date];
+    if (qz.i + 1 >= qz.data.questions.length) { log.fini = true; store.set('quiz', quizLog); } else qz.i++;
+    paintQuiz(); window.scrollTo({top: 0, behavior: 'smooth'}); return; }
+  if (e.target.closest('[data-qz-retry]')) { qz.date = null; loadQuiz(); }
+});
+
 /* ===== Routeur ===== */
 let lastRoute = '';
+let homeView = null;
 function route(){
+  homeView = null;
   const h = location.hash.slice(1) || 'accueil';
   const shell = $('#shell'), main = $('#ecran');
   const guest = !member;
   let view, tab = '', title = '', back = false, filter = null;
   if (h === 'comment-ca-marche') { view = vHow(); title = 'Comment ça marche'; back = !guest; }
   else if (guest) { view = (h === 'accueil') ? vLanding() : vGate(); }
-  else if (h === 'accueil') { view = vHome(); tab = 'accueil'; }
+  else if (h === 'accueil') { view = homeView = vHome(); tab = 'accueil'; }
+  else if ((h === 'atlas' || h.startsWith('atlas-')) && member.role !== 'professeur') { history.replaceState(null, '', '#catalogue'); return route(); }
+  else if (h === 'favoris') { view = vFavoris(); tab = 'profil'; }
+  else if (h === 'quiz') { view = vQuiz(); tab = 'accueil'; }
   else if (h === 'atlas' || h.startsWith('atlas-')) { filter = h === 'atlas' ? 'tous' : h.slice(6); if (!(groups[filter] || ['tous','menacees','favoris'].includes(filter))) filter = 'tous'; view = vAtlas(filter); tab = 'atlas'; }
   else if (h.startsWith('espece-')) { view = vSpecies(h.slice(7)); tab = 'atlas'; back = true; }
   else if (h === 'catalogue') { view = vCatalogue(); tab = 'atlas'; }
-  else if (h === 'labo') { view = vLabo(); tab = 'atlas'; }
-  else if (/^labo-[0-9a-f-]{36}$/i.test(h)) { view = vLaboFiche(); tab = 'atlas'; back = true; }
   else if (/^taxon-\d+$/.test(h)) { view = vTaxon(h.slice(6)); tab = 'atlas'; back = true; }
   else if (h === 'campagnes') { view = vCampaigns(); tab = 'campagnes'; }
   else if (h === 'protegees') { view = vProtegees(); tab = 'atlas'; }
   else if (h === 'profil') { view = vProfile(); tab = 'profil'; }
-  else { view = vHome(); tab = 'accueil'; }
+  else { view = homeView = vHome(); tab = 'accueil'; }
 
   shell.className = 'shell ' + (guest ? 'guest' : 'member');
   main.innerHTML = view;
   if (filter) fillAtlas(filter);
   if (!guest && h === 'catalogue' && API) { if (cat.items.length || cat.err) paintCatalogue(); else loadCatalogue(true); }
   if (!guest && /^taxon-\d+$/.test(h)) loadTaxon(h.slice(6));
-  if (!guest && h === 'labo' && API) { if (labo.items.length || labo.err) paintLabo(); else loadLabo(true); }
-  if (!guest && /^labo-[0-9a-f-]{36}$/i.test(h)) loadLaboFiche(h.slice(5));
+  if (!guest && h === 'quiz') loadQuiz();
+  if (!guest && view === homeView) loadSpot();
   if (!guest && h === 'protegees' && API) { if (prot.items.length || prot.err) paintProt(); else loadProt(true); }
 
   $('#tabbar').hidden = guest;
@@ -1239,10 +1156,10 @@ function route(){
   document.querySelectorAll('[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   $('#backBtn').style.display = back ? 'grid' : 'none';
   const sp = h.startsWith('espece-') ? allSpecies().find(s => s.id === h.slice(7)) : null;
-  const names = {accueil:'Accueil', campagnes:'Campagnes', profil:'Profil', catalogue:'Catalogue mondial', protegees:'Espèces protégées', labo:'Laboratoire TAXONOMIA', 'comment-ca-marche':'Comment ça marche'};
+  const names = {accueil:'Accueil', campagnes:'Campagnes', profil:'Profil', catalogue:'Catalogue mondial', protegees:'Espèces protégées', favoris:'Mes favoris', quiz:'Quiz du jour', 'comment-ca-marche':'Comment ça marche'};
   const tt = sp ? sp.n : h.startsWith('atlas') ? 'Atlas' : (guest && h === 'accueil') ? '' : (names[h] || '');
   document.title = tt ? tt + ' — OCEANOVA' : 'OCEANOVA';
-  const sameScreen = (lastRoute.startsWith('atlas') && h.startsWith('atlas')) || (lastRoute === h && (h === 'catalogue' || h === 'labo' || h === 'protegees'));
+  const sameScreen = (lastRoute.startsWith('atlas') && h.startsWith('atlas')) || (lastRoute === h && (h === 'catalogue' || h === 'protegees'));
   if (!sameScreen) window.scrollTo(0, 0);
   if (lastRoute && !sameScreen) main.focus({preventScroll:true});
   lastRoute = h;
@@ -1261,7 +1178,7 @@ function openJoin(){
   openDlg(joinDlg);
 }
 function openObs(sp, spn){
-  const known = allSpecies();
+  const known = allSpecies().concat([...favs.values()].filter(f => f.s && !allSpecies().some(x => x.s === f.s)).map(f => ({s: f.s, n: f.n || f.s})));
   $('#obsSp').innerHTML = (sp && !known.some(e => e.s === sp) ? `<option value="${esc(sp)}">${esc(spn || sp)} (${esc(sp)})</option>` : '')
     + known.map(e => `<option value="${esc(e.s)}">${esc(e.n)} (${esc(e.s)})</option>`).join('') + '<option value="">Espèce inconnue</option>';
   if (sp) $('#obsSp').value = sp;
@@ -1274,13 +1191,13 @@ document.addEventListener('click', ev => {
   if (t.closest('[data-join]')) { ev.preventDefault(); openJoin(); return; }
   const op = t.closest('[data-open]'); if (op) { ev.preventDefault(); if (op.dataset.open === 'obs') openObs(op.dataset.sp, op.dataset.spn); else openDlg(ficheDlg); return; }
   if (t.closest('[data-close]')) { t.closest('dialog').close(); return; }
-  const fv = t.closest('[data-fav]');
-  if (fv) { ev.preventDefault(); ev.stopPropagation(); const id = fv.dataset.fav;
-    favs.has(id) ? favs.delete(id) : favs.add(id); store.set('favoris', [...favs]);
-    const on = favs.has(id);
-    document.querySelectorAll(`[data-fav="${id}"]`).forEach(b => b.setAttribute('aria-pressed', on));
+  const fv = t.closest('[data-tfav]');
+  if (fv) { ev.preventDefault(); ev.stopPropagation(); const id = fv.dataset.tfav;
+    if (favs.has(id)) favs.delete(id); else favs.set(id, {id: +id, n: fv.dataset.n || '', s: fv.dataset.s || '', uicn: fv.dataset.uicn || ''});
+    saveFavs(); const on = favs.has(id);
+    document.querySelectorAll(`[data-tfav="${id}"]`).forEach(b => { b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Retirer des favoris' : 'Ajouter aux favoris'); });
     toast(on ? 'Ajoutée à vos favoris' : 'Retirée de vos favoris');
-    if (location.hash === '#atlas-favoris') fillAtlas('favoris');
+    if (location.hash === '#favoris') route();
     return; }
   const ch = t.closest('[data-filter]');
   if (ch) { const f = ch.dataset.filter; history.replaceState(null, '', '#' + (f === 'tous' ? 'atlas' : 'atlas-' + f));
@@ -1291,15 +1208,12 @@ document.addEventListener('click', ev => {
   if (t.closest('[data-cat-more]')) { cat.page++; loadCatalogue(false); return; }
   if (t.closest('[data-cat-retry]')) { loadCatalogue(cat.items.length === 0); return; }
   if (t.closest('[data-taxon-retry]')) { route(); return; }
-  if (t.closest('[data-labo-more]')) { labo.page++; loadLabo(false); return; }
-  if (t.closest('[data-labo-retry]')) { loadLabo(labo.items.length === 0); return; }
   if (t.closest('#logout')) { member = null; store.set('membre', null); location.hash = 'accueil'; route(); toast('Vous êtes déconnecté'); return; }
-  if (t.closest('#backBtn')) { history.length > 1 ? history.back() : (location.hash = 'atlas'); }
+  if (t.closest('#backBtn')) { history.length > 1 ? history.back() : (location.hash = 'catalogue'); }
 });
 [joinDlg, obsDlg, ficheDlg].forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
 
 document.addEventListener('submit', e => {
-  if (e.target.id === 'laboSearch') { e.preventDefault(); labo.q = $('#laboQ').value.trim(); loadLabo(true); return; }
   if (e.target.id !== 'catSearch') return;
   e.preventDefault();
   const v = $('#catQ').value.trim();
@@ -1314,7 +1228,6 @@ document.addEventListener('change', e => {
   loadCatalogue(true);
 });
 document.addEventListener('input', e => {
-  if (e.target.id === 'laboQ' && !e.target.value && labo.q) { labo.q = ''; loadLabo(true); return; }
   if (e.target.id === 'catQ' && !e.target.value && cat.q) { cat.q = ''; document.querySelectorAll('[data-cat-g]').forEach(c => c.setAttribute('aria-pressed', c.dataset.catG === cat.groupe)); loadCatalogue(true); return; }
   if (e.target.id === 'q') { atlasQ = e.target.value; const f = document.querySelector('[data-filter][aria-pressed=true]'); fillAtlas(f ? f.dataset.filter : 'tous'); }
 });
