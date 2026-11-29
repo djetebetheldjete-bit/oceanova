@@ -118,6 +118,21 @@ button,input,select,textarea{font:inherit;color:inherit}
 .hero .btn.ghost{color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45)}
 .scene{position:relative;aspect-ratio:5/4;border-radius:24px 24px 0 0;overflow:hidden}
 .scene svg{position:absolute;inset:0;width:100%;height:100%}
+.scene.video{aspect-ratio:9/16;width:min(100%,340px,calc(78vh * 9 / 16));justify-self:center;border-radius:24px;margin-bottom:clamp(28px,5vw,60px)!important;background:#06263a;box-shadow:0 30px 60px -20px rgba(0,0,0,.55)}
+.hero-in:has(.scene.video){align-items:center}
+.scene.video video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vid-ctl{position:absolute;right:12px;bottom:12px;z-index:3;width:44px;height:44px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(5,20,35,.55);color:#fff;cursor:pointer;backdrop-filter:blur(6px)}
+.vid-ctl:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.vid-credit{position:absolute;left:12px;bottom:12px;z-index:3;font-size:12px;color:#fff;background:rgba(5,20,35,.55);padding:5px 9px;border-radius:8px;backdrop-filter:blur(6px)}
+@media(max-width:760px){
+  .hero{position:relative;min-height:min(88svh,760px);display:flex;align-items:flex-end}
+  .hero-in{width:100%;padding-bottom:84px}
+  .hero-in>div{position:relative;z-index:2}
+  .scene.video{position:absolute;inset:0;z-index:0;justify-self:stretch;align-self:stretch;width:auto;height:auto;aspect-ratio:auto;max-height:none;border-radius:0;margin:0!important;box-shadow:none}
+  .scene.video::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,22,38,.25) 0%,rgba(4,22,38,.55) 45%,rgba(4,22,38,.9) 100%)}
+  .hero h1,.hero p.lead{text-shadow:0 2px 12px rgba(0,0,0,.45)}
+}
+
 .fish{animation:swim 9s ease-in-out infinite alternate}.fish.b{animation-duration:12s;animation-delay:-4s}
 @keyframes swim{from{transform:translateX(-16px)}to{transform:translateX(20px)}}
 @media(max-width:760px){.hero-in{grid-template-columns:minmax(0,1fr)}.hero .cta{margin-bottom:8px}}
@@ -514,7 +529,12 @@ function vLanding(){
         <p class="lead">OCEANOVA est une plateforme collaborative où étudiants, professeurs et visiteurs contribuent ensemble à comprendre et protéger les écosystèmes marins. Explorez un atlas illustré des espèces, consultez les recherches les plus récentes, et participez à des missions de terrain et campagnes de sensibilisation.</p>
         <div class="cta"><button class="btn" data-join>Rejoindre OCEANOVA</button><a class="btn ghost" href="#comment-ca-marche">Comment ça marche</a></div>
       </div>
-      <figure class="scene" style="margin:0">${scene}</figure>
+      <figure class="scene video" style="margin:0">
+        <video id="heroVid" muted loop playsinline preload="metadata" poster="/media/accueil.jpg" aria-label="Vidéo d'ambiance : poulpe, seiches, dauphins, bancs de poissons et tortue marine dans les récifs">
+          <source src="/media/accueil.mp4" type="video/mp4"></video>
+        <button class="vid-ctl" type="button" id="vidToggle" aria-label="Mettre la vidéo en pause">${ico24('<path d="M9 5v14M15 5v14"/>')}</button>
+        <figcaption class="vid-credit">Vidéo : @aqua._marines (TikTok)</figcaption>
+      </figure>
     </div>
   </section>
   <section class="band" aria-labelledby="pil">
@@ -1152,6 +1172,20 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-qz-retry]')) { qz.date = null; loadQuiz(); }
 });
 
+/* Vidéo d'accueil : muette, en boucle ; respecte « réduire les animations » et se met en pause hors écran */
+function setupHeroVideo(){
+  const v = $('#heroVid'), b = $('#vidToggle'); if (!v || !b) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let wanted = !reduce && !store.get('video-pause', false);
+  const paint = () => { const playing = !v.paused; b.setAttribute('aria-label', playing ? 'Mettre la vidéo en pause' : 'Lire la vidéo');
+    b.innerHTML = ico24(playing ? '<path d="M9 5v14M15 5v14"/>' : '<path d="M8 5l11 7-11 7z"/>'); };
+  v.muted = true; v.addEventListener('play', paint); v.addEventListener('pause', paint);
+  b.onclick = () => { wanted = v.paused; store.set('video-pause', !wanted); wanted ? v.play().catch(() => {}) : v.pause(); };
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && wanted) v.play().catch(() => {}); else if (!e.isIntersecting) v.pause(); })).observe(v);
+  else if (wanted) v.play().catch(() => {});
+  paint();
+}
+
 /* ===== Routeur ===== */
 let lastRoute = '';
 let homeView = null;
@@ -1181,6 +1215,7 @@ function route(){
   if (filter) fillAtlas(filter);
   if (!guest && h === 'catalogue' && API) { if (cat.items.length || cat.err) paintCatalogue(); else loadCatalogue(true); }
   if (!guest && /^taxon-\d+$/.test(h)) loadTaxon(h.slice(6));
+  if (guest && h === 'accueil') setupHeroVideo();
   if (!guest && h === 'quiz') loadQuiz();
   if (!guest && view === homeView) loadSpot();
   if (!guest && h === 'protegees' && API) { if (prot.items.length || prot.err) paintProt(); else loadProt(true); }

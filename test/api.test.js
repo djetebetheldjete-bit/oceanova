@@ -212,3 +212,13 @@ test('ordre alphabétique : liste complète triée A→Z puis découpée en page
   assert.equal(body.total_especes, 12);
   assert.ok(body.especes[0].nom_fr, 'noms communs ajoutés à la page');
 });
+
+test('vidéo d\'accueil : servie par morceaux (Range), sans piste son', async () => {
+  const r = await fetch(base + '/media/accueil.mp4', {headers: {range: 'bytes=0-99'}});
+  assert.equal(r.status, 206);
+  assert.equal(r.headers.get('content-type'), 'video/mp4');
+  assert.match(r.headers.get('content-range'), /^bytes 0-99\/\d+$/);
+  assert.equal((await r.arrayBuffer()).byteLength, 100);
+  const full = await fetch(base + '/media/accueil.mp4', {method: 'HEAD'});
+  assert.equal(full.status, 200); assert.equal(full.headers.get('accept-ranges'), 'bytes');
+});

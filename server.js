@@ -493,8 +493,20 @@ function send(res, status, body, type = 'application/json; charset=utf-8', extra
   });
   res.end(type.startsWith('application/json') ? JSON.stringify(body) : body);
 }
+/* Vidéo : lecture par morceaux (requêtes Range), exigée par Safari et iOS */
+function sendVideo(req, res, file) {
+  const size = fs.statSync(file).size;
+  const base = {'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff'};
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (!m || (m[1] === '' && m[2] === '')) { res.writeHead(200, {...base, 'content-length': size}); return req.method === 'HEAD' ? res.end() : fs.createReadStream(file).pipe(res); }
+  let start = m[1] === '' ? Math.max(0, size - Number(m[2])) : Number(m[1]);
+  let end = m[1] !== '' && m[2] !== '' ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start >= size || start > end) { res.writeHead(416, {...base, 'content-range': `bytes */${size}`}); return res.end(); }
+  res.writeHead(206, {...base, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1});
+  return req.method === 'HEAD' ? res.end() : fs.createReadStream(file, {start, end}).pipe(res);
+}
 const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json'};
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json'};
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://local');
@@ -524,6 +536,7 @@ const server = http.createServer(async (req, res) => {
     if (!file.startsWith(PUBLIC)) return send(res, 403, 'Interdit', 'text/plain; charset=utf-8');
     if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC, 'index.html');
     const type = MIME[path.extname(file)] || 'application/octet-stream';
+    if (type === 'video/mp4') return sendVideo(req, res, file);
     return send(res, 200, fs.readFileSync(file), type, {'cache-control': type.startsWith('text/html') ? 'no-cache' : 'public, max-age=86400'});
   } catch (e) {
     const status = e instanceof SourceError ? e.status : 500;
