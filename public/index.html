@@ -300,6 +300,35 @@ dialog::backdrop{background:rgba(5,15,22,.55)}
 .lineage li{display:inline-flex;align-items:baseline;gap:6px;font-size:15px}
 .lineage li:not(:last-child)::after{content:"›";color:var(--muted);margin:0 8px}
 
+
+/* ===== Fond « sous-marin » des écrans : lumière de surface, halos turquoise, profondeur vers le bas ===== */
+:root{--oc-top:light-dark(#eef8fa,#0b1724);--oc-mid:light-dark(#e2f1f5,#081421);--oc-low:light-dark(#d2e8ef,#050e18);
+  --oc-glow1:light-dark(rgba(124,196,255,.40),rgba(60,150,220,.20));--oc-glow2:light-dark(rgba(38,170,190,.24),rgba(30,170,180,.14));
+  --oc-deep:light-dark(rgba(11,61,92,.20),rgba(0,0,0,.45));--oc-ray:.55;--oc-bub:.9;--oc-bubble:light-dark(rgba(11,90,130,.16),rgba(160,220,255,.12))}
+body{background:
+  radial-gradient(1100px 520px at 85% -8%,var(--oc-glow1),transparent 62%),
+  radial-gradient(900px 480px at -8% 14%,var(--oc-glow2),transparent 60%),
+  radial-gradient(1300px 700px at 50% 118%,var(--oc-deep),transparent 62%),
+  linear-gradient(180deg,var(--oc-top) 0%,var(--oc-mid) 48%,var(--oc-low) 100%);
+  background-attachment:fixed}
+body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1}
+/* rayons de lumière qui descendent de la surface */
+body::before{opacity:var(--oc-ray);transform-origin:50% 0;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 900' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='r' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff' stop-opacity='.75'/%3E%3Cstop offset='1' stop-color='%23ffffff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='14'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='url(%23r)' filter='url(%23b)'%3E%3Cpath d='M170 -20h70L120 900H40z'/%3E%3Cpath d='M420 -20h110L380 900H250z'/%3E%3Cpath d='M700 -20h60L640 900H560z'/%3E%3Cpath d='M930 -20h120L1000 900H860z'/%3E%3Cpath d='M1120 -20h50L1110 900h-70z'/%3E%3C/g%3E%3C/svg%3E") center top/100% 100% no-repeat;
+  animation:oc-sway 22s ease-in-out infinite alternate}
+/* bulles qui montent lentement */
+body::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='900'%3E%3Cg fill='none' stroke='%230b5a82' stroke-opacity='.35' stroke-width='1.2'%3E%3Ccircle cx='341' cy='164' r='3.5'/%3E%3Ccircle cx='59' cy='84' r='6'/%3E%3Ccircle cx='558' cy='106' r='3'/%3E%3Ccircle cx='69' cy='529' r='2.5'/%3E%3Ccircle cx='48' cy='98' r='3.5'/%3E%3Ccircle cx='438' cy='81' r='2.5'/%3E%3Ccircle cx='102' cy='574' r='3.5'/%3E%3Ccircle cx='70' cy='856' r='4'/%3E%3Ccircle cx='136' cy='238' r='5'/%3E%3Ccircle cx='73' cy='600' r='4'/%3E%3Ccircle cx='416' cy='60' r='2.5'/%3E%3Ccircle cx='57' cy='580' r='6'/%3E%3Ccircle cx='146' cy='306' r='3.5'/%3E%3Ccircle cx='157' cy='563' r='2'/%3E%3C/g%3E%3C/svg%3E") 0 0/600px 900px repeat;opacity:var(--oc-bub);animation:oc-bubbles 90s linear infinite}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--oc-ray:.1;--oc-bub:.45}}
+:root[data-theme=dark]{--oc-ray:.1;--oc-bub:.45}
+@keyframes oc-sway{from{transform:skewX(-2deg) translateX(-1.5%)}to{transform:skewX(2deg) translateX(1.5%)}}
+@keyframes oc-bubbles{from{background-position:0 0}to{background-position:0 -900px}}
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+/* surfaces légèrement translucides, comme du verre poli, pour laisser deviner le fond */
+.card,.stat,.action,.row,.chip{background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.top{background:color-mix(in srgb,var(--oc-top) 78%,transparent)}
+.searchbar{background:color-mix(in srgb,var(--oc-mid) 82%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.band.tint{background:color-mix(in srgb,var(--surface2) 70%,transparent)}
+.seg{background:color-mix(in srgb,var(--surface2) 85%,transparent)}
 </style>
 </head>
 <body>
