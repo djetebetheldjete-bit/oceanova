@@ -470,6 +470,12 @@ const campagnes = [
   {t:"Décennie des Nations unies pour les sciences océaniques", phase:'now', when:'2021 – 2030', org:"Nations unies, coordonnée par la Commission océanographique intergouvernementale de l'UNESCO", quoi:"Un programme mondial pour mieux connaître l'océan, de la surface aux grands fonds, et en faire profiter le développement durable.", agir:"Suivre les projets de la Décennie, partager les observations et travaux de la communauté OCEANOVA."},
   {t:"Journée mondiale de l'océan", phase:'next', when:'8 juin 2027', org:"Nations unies (journée officielle depuis 2009)", quoi:"Chaque 8 juin, une journée pour sensibiliser le public à l'importance de l'océan et à sa protection.", agir:"Préparer une action de sensibilisation : exposition, présentation d'espèces de l'atlas, sortie en bord de mer."},
   {t:"Nettoyage international des côtes", phase:'next', when:'18 septembre 2027', org:"Ocean Conservancy (International Coastal Cleanup), dans plus de 100 pays", quoi:"Le plus grand nettoyage bénévole de plages et de cours d'eau au monde, chaque troisième samedi de septembre.", agir:"Organiser ou rejoindre un nettoyage près de chez soi, et noter les déchets collectés : ces données servent la recherche."},
+  {t:"Journée mondiale des zones humides", phase:'next', when:'2 février 2027', org:"Convention de Ramsar ; journée internationale reconnue par les Nations unies (résolution 75/317)", quoi:"Mangroves, lagunes, estuaires et vasières : ces zones humides côtières servent de nurserie à de nombreux poissons et d'escale aux oiseaux migrateurs.", agir:"Visiter une lagune ou une mangrove, y noter les espèces observées et les partager dans OCEANOVA."},
+  {t:"Journée mondiale des herbiers marins", phase:'next', when:'1 mars 2027', org:"Nations unies (proclamée en 2022), avec le Programme des Nations unies pour l'environnement", quoi:"Les herbiers marins abritent tortues, dugongs, hippocampes et jeunes poissons, et stockent du carbone : ils reculent pourtant dans le monde entier.", agir:"Présenter en classe les espèces qui dépendent des herbiers (dugong, lamantin, tortue verte) à partir des fiches de l'atlas."},
+  {t:"Journée mondiale de la vie sauvage", phase:'next', when:'3 mars 2027', org:"Nations unies (proclamée en 2013), date anniversaire de la CITES", quoi:"Une journée pour la faune et la flore sauvages et contre leur commerce illégal, qui touche aussi les requins, tortues et coraux.", agir:"Explorer la page Espèces protégées et choisir une espèce menacée à faire connaître."},
+  {t:"Journée mondiale du thon", phase:'next', when:'2 mai 2027', org:"Nations unies (proclamée en 2016)", quoi:"Les thons sont au cœur de la pêche mondiale et de l'économie de nombreux pays côtiers ; plusieurs stocks sont surexploités.", agir:"Comparer les espèces de thons dans le catalogue et leur statut sur la Liste rouge."},
+  {t:"Journée internationale de la diversité biologique", phase:'next', when:'22 mai 2027', org:"Nations unies, Convention sur la diversité biologique", quoi:"Une journée pour mieux comprendre la biodiversité et les menaces qui pèsent sur elle, y compris dans l'océan.", agir:"Organiser un inventaire participatif des espèces d'une plage ou d'un port, et le saisir dans OCEANOVA."},
+  {t:"Journée africaine des mers et des océans", phase:'next', when:'25 juillet 2027', org:"Union africaine", quoi:"La journée de l'Union africaine consacrée à l'océan et à l'économie bleue du continent, dont le golfe de Guinée.", agir:"Mettre en avant les espèces du golfe de Guinée (zone disponible dans le catalogue) et leurs menaces.", note:"Date officielle : 25 juillet. En 2025, la commémoration a été organisée fin septembre : vérifier la date retenue pour 2027 auprès de l'Union africaine."},
   {t:"4e Conférence des Nations unies sur l'océan", phase:'next', when:'Juin 2028', org:"Corée du Sud (Busan) et Chili ; une réunion préparatoire est prévue au Chili en 2027", quoi:"Le grand sommet mondial sur l'océan, organisé tous les trois ans pour l'objectif de développement durable 14 « Vie aquatique ».", agir:"Suivre les engagements annoncés et en débattre en classe ou dans la communauté."}
 ];
 
@@ -598,6 +604,7 @@ function vHow(){
 const ACTIONS = {
   atlas:{t:"Explorer l'atlas", d:'Des dizaines de milliers d’espèces marines', i:I.book, href:'#atlas'},
   fav:{t:'Mes favoris', d:'Les espèces que vous suivez', i:I.heart, href:'#atlas-favoris'},
+  prot:{t:'Espèces protégées', d:'Liste rouge UICN, en direct', i:I.heart, href:'#protegees'},
   camp:{t:'Campagnes de sensibilisation', d:'Rendez-vous en cours et à venir', i:I.cal, href:'#campagnes'},
   obs:{t:'Soumettre une observation', d:'Espèce, lieu, date, photo', i:I.cam, open:'obs'},
   fiche:{t:'Ajouter une fiche espèce', d:"Enrichir l'atlas", i:I.plus, open:'fiche'},
@@ -606,7 +613,7 @@ const ACTIONS = {
   recherche:{t:'Publier une recherche', d:'Articles, documents, études de cas', i:I.flask, planned:true},
   projets:{t:'Encadrer un projet', d:'Suivi des étudiants, sujets de recherche', i:I.users, planned:true}
 };
-const ROLE_ACTIONS = {visiteur:['atlas','fav','camp'], etudiant:['obs','atlas','camp','travaux','terrain'], professeur:['fiche','atlas','recherche','projets','camp']};
+const ROLE_ACTIONS = {visiteur:['atlas','prot','camp','fav'], etudiant:['obs','atlas','prot','camp','travaux','terrain'], professeur:['fiche','atlas','prot','recherche','projets','camp']};
 const actionHTML = k => { const a = ACTIONS[k];
   const inner = `<span class="ai">${ico24(a.i)}</span><span style="flex:1"><strong>${a.t}</strong><small>${a.d}</small></span>${a.planned?'<span class="tag planned">Prévu</span>':ico24(I.chev)}`;
   if (a.planned) return `<div class="action" aria-disabled="true">${inner}</div>`;
@@ -623,7 +630,7 @@ function vHome(){
     <p class="muted" style="margin-top:8px;max-width:62ch">${r.desc}</p>
     <div class="stats">
       ${TOT && TOT.total_especes ? `<a class="stat" href="#catalogue" style="text-decoration:none"><b>${fmtK(TOT.total_especes)}</b><span>espèces marines à explorer</span></a>` : `<a class="stat" href="#atlas" style="text-decoration:none"><b>${all.length}</b><span>espèces dans l'atlas</span></a>`}
-      <a class="stat" href="#atlas-menacees" style="text-decoration:none"><b>${all.filter(e => isThreat(e.st)).length}</b><span>menacées</span></a>
+      ${TOT && TOT.total_liste_rouge ? `<a class="stat" href="#protegees" style="text-decoration:none"><b>${fmtK(TOT.total_liste_rouge)}</b><span>espèces protégées (Liste rouge)</span></a>` : `<a class="stat" href="#atlas-menacees" style="text-decoration:none"><b>${all.filter(e => isThreat(e.st)).length}</b><span>menacées</span></a>`}
       ${member.role === 'etudiant'
         ? `<div class="stat"><b>${observations.length}</b><span>observations</span></div>`
         : member.role === 'professeur' ? `<div class="stat"><b>${mesFiches.length}</b><span>fiches ajoutées</span></div>`
@@ -738,12 +745,12 @@ function vCampaigns(){
   return `<div class="screen">
     <h1>Campagnes</h1>
     <p class="muted" style="margin-top:8px;max-width:62ch">Des rendez-vous internationaux pour protéger l'océan, auxquels la communauté OCEANOVA peut participer.</p>
-    <div class="grid g2 sec">${campagnes.map(c => { const d = daysUntil(c.when);
+    <div class="grid g2 sec">${campagnes.slice().sort((a,b) => (a.phase==='now'?-1e9:(daysUntil(a.when) ?? 1e9)) - (b.phase==='now'?-1e9:(daysUntil(b.when) ?? 1e9))).map(c => { const d = daysUntil(c.when);
       return `<article class="card camp">
         <span class="phase ${c.phase==='now'?'now':''}">${c.phase==='now'?'En cours':'À venir'}</span>
         <h2 style="font-size:19px">${c.t}</h2>
         <p class="when">${ico24(I.cal)}${c.when}${d !== null && d >= 0 ? ` <span class="muted small" style="font-family:'IBM Plex Sans'">· dans ${d} jour${d>1?'s':''}</span>` : ''}</p>
-        <dl><dt>De quoi s'agit-il ?</dt><dd>${c.quoi}</dd><dt>Organisé par</dt><dd>${c.org}</dd><dt>Comment participer</dt><dd>${c.agir}</dd></dl>
+        <dl><dt>De quoi s'agit-il ?</dt><dd>${c.quoi}</dd><dt>Organisé par</dt><dd>${c.org}</dd><dt>Comment participer</dt><dd>${c.agir}</dd></dl>${c.note ? `<p class="note" style="margin-top:10px">${c.note}</p>` : ''}
       </article>`; }).join('')}</div>
     <section class="sec"><div class="sec-h"><h2>Campagnes OCEANOVA</h2><span class="tag planned">Prévu</span></div>
       <div class="card"><p class="muted">Les campagnes et missions de terrain propres à la communauté seront proposées ici par les professeurs.</p>
@@ -807,7 +814,7 @@ async function apiGet(p){
   if (j && j.ok) API = j;
 }).catch(() => {}).finally(() => {
   apiPending = false;
-  if (/^#(catalogue|taxon-|labo)/.test(location.hash)) route();
+  if (/^#(catalogue|taxon-|labo|protegees)/.test(location.hash)) route();
   if (API) { syncAtlasLink(); hydratePhotos($('#ecran')); apiGet('/api/totaux').then(j => { TOT = j; if (!location.hash || /^#(accueil|catalogue)?$/.test(location.hash)) route(); else paintChipsCounts(); }).catch(() => {}); }
 });
 let TOT = null;           // totaux OBIS par groupe (monde entier)
@@ -818,6 +825,7 @@ const pendingHTML = active => `<div class="screen"><h1>Atlas des espèces</h1>${
 
 const segHTML = active => `<div class="seg" role="tablist" aria-label="Source de l'atlas">
   <a role="tab" href="#catalogue" aria-selected="${active === 'catalogue'}">Monde${TOT && TOT.total_especes ? ` <span class="n">${fmtK(TOT.total_especes)}</span>` : ''}</a>
+  <a role="tab" href="#protegees" aria-selected="${active === 'protegees'}">Protégées${TOT && TOT.total_liste_rouge ? ` <span class="n">${fmtK(TOT.total_liste_rouge)}</span>` : ''}</a>
   <a role="tab" href="#labo" aria-selected="${active === 'labo'}">Laboratoire</a>
   <a role="tab" href="#atlas" aria-selected="${active === 'fiches'}">Fiches <span class="n">${allSpecies().length}</span></a></div>`;
 
@@ -1130,6 +1138,70 @@ async function fillHero(el){
   }
 }
 
+/* ===== Espèces protégées : Liste rouge UICN via OBIS ===== */
+const prot = {groupe:'tous', zone:'monde', page:0, items:[], suivante:false, total:null, loading:false, err:null, cat:''};
+const PROT_CATS = ['CR','EN','VU','NT'];
+function vProtegees(){
+  const head = `<h1>Espèces protégées</h1>${segHTML('protegees')}<p class="muted" style="margin-top:8px;max-width:64ch">Les espèces marines classées sur la Liste rouge de l'UICN (en danger critique, en danger, vulnérables, quasi menacées), d'après les observations publiées dans OBIS.</p>`;
+  if (!API && apiPending) return `<div class="screen">${head}<p class="muted" style="margin-top:18px">Connexion au serveur OCEANOVA…</p></div>`;
+  if (!API) return `<div class="screen">${head}<div class="card" style="margin-top:16px"><p class="muted">Cette liste se lit en direct dans OBIS : elle est disponible dans la version en ligne de l'application.</p><p style="margin-top:12px"><a class="btn sm" href="#atlas-menacees">Voir les fiches menacées de l'atlas</a></p></div></div>`;
+  const gs = Object.assign({tous:'Tous les groupes'}, Array.isArray(API.groupes) ? {} : API.groupes);
+  return `<div class="screen">${head}
+    <div class="searchbar" style="margin-top:14px">
+      <div class="chips" role="group" aria-label="Groupe">${Object.entries(gs).map(([k,t]) => `<button class="chip" type="button" data-prot-g="${k}" aria-pressed="${k === prot.groupe}">${esc(t)}</button>`).join('')}</div>
+      <label class="zone">Zone <select id="protZone">${Object.entries(API.zones).map(([k,t]) => `<option value="${k}" ${k === prot.zone ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+    </div>
+    <div class="chips" role="group" aria-label="Catégorie UICN" style="margin-top:10px"><button class="chip" type="button" data-prot-c="" aria-pressed="${!prot.cat}">Toutes catégories</button>${PROT_CATS.map(c => `<button class="chip" type="button" data-prot-c="${c}" aria-pressed="${prot.cat === c}"><span class="st ${statuts[c].cls}" style="margin:0">${statuts[c].label}</span></button>`).join('')}</div>
+    <p class="muted small" id="protInfo" style="margin:10px 0 12px"></p>
+    <div class="list" id="protList"></div>
+    <div id="protMore" style="margin-top:16px;text-align:center"></div>
+    <p class="note" style="margin-top:20px">Sources : catégories de la Liste rouge de l'UICN telles que reprises par OBIS, noms WoRMS. Le filtre de catégorie s'applique aux espèces déjà chargées. Une espèce absente de cette liste n'est pas forcément hors de danger : elle peut ne pas avoir été évaluée.</p>
+  </div>`;
+}
+function protRowHTML(e){
+  const st = e.uicn && statuts[e.uicn] ? `<span class="st ${statuts[e.uicn].cls}">${statuts[e.uicn].label}</span>` : '';
+  return `<a class="row" href="#taxon-${e.id}">
+    <span class="thumb" data-ph="${esc(e.nom_scientifique)}">${icon(catIcon(prot.groupe === 'tous' ? 'poissons' : prot.groupe), 34, 1.3)}</span>
+    <span class="txt"><h3>${esc(e.nom_fr || e.nom_scientifique)}</h3><span class="bin">${esc(e.nom_fr ? e.nom_scientifique : (e.famille || ''))}</span>
+      ${st}${e.occurrences_obis != null ? ` <span class="muted small">${fmt(e.occurrences_obis)} occurrence${e.occurrences_obis > 1 ? 's' : ''}</span>` : ''}</span></a>`;
+}
+async function loadProt(reset){
+  if (!API || prot.loading) return;
+  if (reset) { prot.page = 0; prot.items = []; prot.suivante = false; prot.total = null; }
+  prot.loading = true; prot.err = null; paintProt();
+  try {
+    const j = await apiGet(`/api/protegees?groupe=${prot.groupe}&zone=${prot.zone}&page=${prot.page}`);
+    prot.items = prot.items.concat(j.especes); prot.suivante = j.suivante; prot.total = j.total_taxons_obis;
+  } catch (e) { prot.err = e.message; }
+  prot.loading = false; paintProt();
+}
+function paintProt(){
+  const list = $('#protList'); if (!list) return;
+  const shown = prot.cat ? prot.items.filter(e => e.uicn === prot.cat) : prot.items;
+  list.innerHTML = shown.map(protRowHTML).join('') + (prot.loading ? Array.from({length: 6}, () => '<div class="row skel" aria-hidden="true"><span class="thumb"></span><span class="txt"><span class="bar"></span><span class="bar short"></span></span></div>').join('') : '');
+  hydratePhotos(list);
+  $('#protInfo').textContent = prot.err ? prot.err
+    : prot.loading && !prot.items.length ? 'Lecture de la Liste rouge…'
+    : `${fmt(shown.length)} espèce${shown.length > 1 ? 's' : ''} affichée${shown.length > 1 ? 's' : ''}` + (prot.total != null ? ` sur ${fmt(prot.total)} espèces menacées ou quasi menacées dans cette zone` : '') + (prot.cat ? ` · filtre : ${statuts[prot.cat].label}` : '');
+  $('#protMore').innerHTML = prot.err ? '<button class="btn soft" type="button" data-prot-retry>Réessayer</button>'
+    : (!prot.loading && prot.suivante) ? '<button class="btn soft" type="button" data-prot-more>Afficher plus d’espèces</button>' : '';
+  if ('IntersectionObserver' in window) {
+    if (!protObs) protObs = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && location.hash === '#protegees' && prot.suivante && !prot.loading && !prot.err) { prot.page++; loadProt(false); } }, {rootMargin: '600px 0px'});
+    protObs.disconnect(); const m = $('#protMore'); if (m && prot.suivante) protObs.observe(m);
+  }
+}
+let protObs = null;
+document.addEventListener('click', e => {
+  const t = e.target;
+  const g = t.closest('[data-prot-g]');
+  if (g) { prot.groupe = g.dataset.protG; document.querySelectorAll('[data-prot-g]').forEach(c => c.setAttribute('aria-pressed', c === g)); loadProt(true); return; }
+  const c = t.closest('[data-prot-c]');
+  if (c) { prot.cat = c.dataset.protC; document.querySelectorAll('[data-prot-c]').forEach(x => x.setAttribute('aria-pressed', x === c)); paintProt(); return; }
+  if (t.closest('[data-prot-more]')) { prot.page++; loadProt(false); return; }
+  if (t.closest('[data-prot-retry]')) { loadProt(!prot.items.length); return; }
+});
+document.addEventListener('change', e => { if (e.target.id === 'protZone') { prot.zone = e.target.value; loadProt(true); } });
+
 /* ===== Routeur ===== */
 let lastRoute = '';
 function route(){
@@ -1147,6 +1219,7 @@ function route(){
   else if (/^labo-[0-9a-f-]{36}$/i.test(h)) { view = vLaboFiche(); tab = 'atlas'; back = true; }
   else if (/^taxon-\d+$/.test(h)) { view = vTaxon(h.slice(6)); tab = 'atlas'; back = true; }
   else if (h === 'campagnes') { view = vCampaigns(); tab = 'campagnes'; }
+  else if (h === 'protegees') { view = vProtegees(); tab = 'atlas'; }
   else if (h === 'profil') { view = vProfile(); tab = 'profil'; }
   else { view = vHome(); tab = 'accueil'; }
 
@@ -1157,6 +1230,7 @@ function route(){
   if (!guest && /^taxon-\d+$/.test(h)) loadTaxon(h.slice(6));
   if (!guest && h === 'labo' && API) { if (labo.items.length || labo.err) paintLabo(); else loadLabo(true); }
   if (!guest && /^labo-[0-9a-f-]{36}$/i.test(h)) loadLaboFiche(h.slice(5));
+  if (!guest && h === 'protegees' && API) { if (prot.items.length || prot.err) paintProt(); else loadProt(true); }
 
   $('#tabbar').hidden = guest;
   $('#guestLinks').hidden = !guest;
@@ -1165,10 +1239,10 @@ function route(){
   document.querySelectorAll('[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   $('#backBtn').style.display = back ? 'grid' : 'none';
   const sp = h.startsWith('espece-') ? allSpecies().find(s => s.id === h.slice(7)) : null;
-  const names = {accueil:'Accueil', campagnes:'Campagnes', profil:'Profil', catalogue:'Catalogue mondial', labo:'Laboratoire TAXONOMIA', 'comment-ca-marche':'Comment ça marche'};
+  const names = {accueil:'Accueil', campagnes:'Campagnes', profil:'Profil', catalogue:'Catalogue mondial', protegees:'Espèces protégées', labo:'Laboratoire TAXONOMIA', 'comment-ca-marche':'Comment ça marche'};
   const tt = sp ? sp.n : h.startsWith('atlas') ? 'Atlas' : (guest && h === 'accueil') ? '' : (names[h] || '');
   document.title = tt ? tt + ' — OCEANOVA' : 'OCEANOVA';
-  const sameScreen = (lastRoute.startsWith('atlas') && h.startsWith('atlas')) || (lastRoute === h && (h === 'catalogue' || h === 'labo'));
+  const sameScreen = (lastRoute.startsWith('atlas') && h.startsWith('atlas')) || (lastRoute === h && (h === 'catalogue' || h === 'labo' || h === 'protegees'));
   if (!sameScreen) window.scrollTo(0, 0);
   if (lastRoute && !sameScreen) main.focus({preventScroll:true});
   lastRoute = h;

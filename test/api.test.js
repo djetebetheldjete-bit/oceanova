@@ -25,6 +25,9 @@ const fake = http.createServer((req, res) => {
     {photo: {id: 1, license_code: 'cc-by-nc', medium_url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/1/medium.jpg'}},
     {photo: {id: 2, license_code: 'cc0', attribution: 'no rights reserved', medium_url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/2/medium.jpg', large_url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/2/large.jpg'}},
     {photo: {id: 3, license_code: 'cc-by', medium_url: 'https://evil.example.com/x.jpg'}}]}]});
+  if (u.pathname === '/obis/checklist/redlist') return json({total: 3, results: [
+    {taxonID: 137207, acceptedNameUsage: 'Eretmochelys imbricata', taxonRank: 'Species', records: 19696, category: 'CR'},
+    {taxonID: 127405, acceptedNameUsage: 'Mola mola', taxonRank: 'Species', records: 4321, category: 'VU'}]});
   if (u.pathname === '/obis/statistics') return json({species: 1000, records: 50000, taxa: 1400});
   if (u.pathname === '/obis/checklist') {
     const tid = u.searchParams.get('taxonid');
@@ -165,4 +168,14 @@ test('photos : licences libres seulement, crédit conservé, hôtes d’images c
   const b = await get('/api/photos?nom=Gadus%20morhua');
   assert.equal(b.body.photos.length, 0, 'tous droits réservés : refusée');
   assert.equal((await get('/api/photos?nom=<script>')).status, 400);
+});
+
+test('espèces protégées : liste rouge OBIS, tous groupes confondus', async () => {
+  const {status, body} = await get('/api/protegees?groupe=tous&zone=cote-d-ivoire');
+  assert.equal(status, 200);
+  assert.equal(body.liste_rouge, true);
+  assert.deepEqual(body.especes.map(e => e.uicn), ['CR', 'VU']);
+  assert.ok(calls.some(c => c.startsWith('/obis/checklist/redlist?taxonid=') && c.includes('geometry=')));
+  const tot = await get('/api/totaux');
+  assert.equal(tot.body.total_liste_rouge, 3);
 });

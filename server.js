@@ -158,18 +158,22 @@ function checklistRow(r) {
 }
 
 /* ---------- Points d'accès ---------- */
-async function apiCatalogue(q) {
-  const groupe = GROUPES[q.groupe] ? q.groupe : 'poissons';
+async function allGroupIds() {
+  const lists = await Promise.all(Object.keys(GROUPES).map(k => groupIds(k).catch(() => [])));
+  return [...new Set(lists.flat())];
+}
+async function apiCatalogue(q, {redlist = false} = {}) {
+  const groupe = GROUPES[q.groupe] ? q.groupe : (redlist && q.groupe === 'tous' ? 'tous' : 'poissons');
   const zone = ZONES[q.zone] ? q.zone : 'monde';
   const page = Math.max(0, Math.min(MAX_PAGES, parseInt(q.page, 10) || 0));
-  const ids = await groupIds(groupe);
-  const body = await getJSON('obis', `${OBIS}/checklist?${qs({taxonid: ids.join(','), geometry: ZONES[zone].wkt, size: PAGE_SIZE, skip: page * PAGE_SIZE})}`);
+  const ids = groupe === 'tous' ? await allGroupIds() : await groupIds(groupe);
+  const body = await getJSON('obis', `${OBIS}/checklist${redlist ? '/redlist' : ''}?${qs({taxonid: ids.join(','), geometry: ZONES[zone].wkt, size: PAGE_SIZE, skip: page * PAGE_SIZE})}`);
   if (!body || !Array.isArray(body.results)) throw new SourceError('Réponse OBIS inattendue.');
   const rows = body.results.map(checklistRow).filter(r => r.id && r.nom_scientifique && (!r.rang || r.rang === 'Species'));
   const names = await pool(rows, 6, r => vernaculars(r.id));
   rows.forEach((r, i) => { const v = names[i] || []; r.nom_fr = pickName(v, 'fr'); r.nom_en = pickName(v, 'en'); });
   return {
-    groupe, zone, zone_titre: ZONES[zone].titre, page, taille_page: PAGE_SIZE,
+    groupe, zone, zone_titre: ZONES[zone].titre, page, taille_page: PAGE_SIZE, liste_rouge: redlist,
     total_taxons_obis: Number.isFinite(body.total) ? body.total : null,
     suivante: (page + 1) * PAGE_SIZE < (body.total || 0) && page < MAX_PAGES,
     especes: rows,
@@ -245,7 +249,9 @@ async function apiTotaux(q) {
   });
   const groupes = rows.filter(Boolean);
   const sum = key => groupes.every(g => g[key] != null) ? groupes.reduce((a, g) => a + g[key], 0) : null;
+  const rl = await getJSON('obis', `${OBIS}/checklist/redlist?${qs({taxonid: (await allGroupIds()).join(','), geometry: ZONES[zone].wkt, size: 1})}`).catch(() => null);
   return {zone, zone_titre: ZONES[zone].titre, groupes, total_especes: sum('especes'), total_taxons: sum('taxons'),
+    total_liste_rouge: rl && Number.isFinite(rl.total) ? rl.total : null,
     source: {nom: 'OBIS (statistiques et liste des taxons)', lu_le: new Date().toISOString()}};
 }
 
@@ -380,6 +386,7 @@ const server = http.createServer(async (req, res) => {
       const ml = p.match(/^\/api\/labo\/espece\/([0-9a-fA-F-]{36})$/);
       if (ml) return send(res, 200, await apiLaboEspece(ml[1]), undefined, {'cache-control': 'public, max-age=300'});
       if (p === '/api/sante') return send(res, 200, {ok: true, labo: true, sources: health, groupes: Object.fromEntries(Object.entries(GROUPES).map(([k, g]) => [k, g.titre])), zones: Object.fromEntries(Object.entries(ZONES).map(([k, z]) => [k, z.titre]))});
+      if (p === '/api/protegees') return send(res, 200, await apiCatalogue(q, {redlist: true}), undefined, {'cache-control': 'public, max-age=3600'});
       if (p === '/api/catalogue') return send(res, 200, await apiCatalogue(q), undefined, {'cache-control': 'public, max-age=3600'});
       if (p === '/api/recherche') return send(res, 200, await apiRecherche(q), undefined, {'cache-control': 'public, max-age=3600'});
       const m = p.match(/^\/api\/espece\/(\d+)$/);
