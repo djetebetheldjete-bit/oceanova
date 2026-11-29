@@ -766,6 +766,17 @@ let API = null;           // réponse de /api/sante quand le serveur est joignab
 const cat = {groupe: 'poissons', zone: 'monde', page: 0, q: '', items: [], suivante: false, total: null, loading: false, err: null, zoneTitre: ''};
 statuts.EX = {label: 'Éteinte', cls: 'cr'}; statuts.EW = {label: "Éteinte à l'état sauvage", cls: 'cr'};
 const fmt = n => Number(n).toLocaleString('fr-FR');
+/* Pictogrammes des groupes du catalogue mondial (viewBox 48) */
+const CAT_ICONS = {
+  tortues: '<ellipse cx="24" cy="25" rx="11" ry="13"/><path d="M24 12v26M13 25h22M16 15l-6-5M32 15l6-5M16 35l-6 5M32 35l6 5M24 12c0-4 0-6 0-6"/>',
+  cnidaires: '<path d="M8 22c0-9 7-15 16-15s16 6 16 15z"/><path d="M14 22v10c0 3 2 5 2 9M21 22v14M27 22v12c0 3-2 5-2 8M34 22v9c0 3 2 5 2 8"/>',
+  echinodermes: '<path d="M24 5l5 13 14 1-11 8 4 14-12-8-12 8 4-14-11-8 14-1z"/>',
+  eponges: '<path d="M14 42V16c0-5 4-9 10-9s10 4 10 9v26z"/><circle cx="20" cy="20" r="2"/><circle cx="28" cy="27" r="2"/><circle cx="21" cy="33" r="2"/><circle cx="28" cy="16" r="1.5"/>',
+  algues: '<path d="M18 44c-6-10 6-14 0-24s4-12 2-16M30 44c5-8-5-12 1-20s-1-10 2-16"/><path d="M18 30c-5-1-8-4-9-8M31 26c5 0 8-3 9-7"/>',
+  vers: '<path d="M6 30c4-10 10-10 14 0s10 10 14 0 8-10 8-4"/><circle cx="40" cy="25" r="1.5"/>',
+  oiseaux: '<path d="M4 22c8-6 14-6 20 2 6-8 12-8 20-2"/><path d="M14 34c4-3 7-3 10 1 3-4 6-4 10-1"/>'
+};
+const catIcon = k => (groups[k] && groups[k].icon) || CAT_ICONS[k] || '<path d="M6 30c8-8 16-8 24 0s16 8 24 0"/>';
 const RANGS = {Superdomain:'Super-domaine',Domain:'Domaine',Parvphylum:'Parvi-embranchement',Kingdom:'Règne',Subkingdom:'Sous-règne',Infrakingdom:'Infra-règne',Phylum:'Embranchement',Subphylum:'Sous-embranchement',Infraphylum:'Infra-embranchement',Superclass:'Super-classe',Gigaclass:'Giga-classe',Class:'Classe',Subclass:'Sous-classe',Infraclass:'Infra-classe',Superorder:'Super-ordre',Order:'Ordre',Suborder:'Sous-ordre',Infraorder:'Infra-ordre',Superfamily:'Super-famille',Family:'Famille',Subfamily:'Sous-famille',Tribe:'Tribu',Genus:'Genre',Subgenus:'Sous-genre',Species:'Espèce',Subspecies:'Sous-espèce'};
 const rang = r => RANGS[r] || r || '—';
 
@@ -792,7 +803,7 @@ function vCatalogue(){
   return `<div class="screen"><h1>Atlas des espèces</h1>${segHTML('catalogue')}
     <div class="searchbar">
       <form class="search" id="catSearch" role="search">${ico24(I.search)}<input type="search" id="catQ" value="${esc(cat.q)}" placeholder="Rechercher dans WoRMS (3 lettres min.)" autocomplete="off" aria-label="Rechercher une espèce dans WoRMS"></form>
-      <div class="chips" role="group" aria-label="Groupe">${Object.entries(groups).map(([k,g]) => `<button class="chip" type="button" data-cat-g="${k}" aria-pressed="${!cat.q && k === cat.groupe}">${g.title}</button>`).join('')}</div>
+      <div class="chips" role="group" aria-label="Groupe">${Object.entries(Array.isArray(API.groupes) ? Object.fromEntries(Object.keys(groups).map(k => [k, groups[k].title])) : API.groupes).map(([k,t]) => `<button class="chip" type="button" data-cat-g="${k}" aria-pressed="${!cat.q && k === cat.groupe}">${esc(t)}</button>`).join('')}</div>
       <label class="zone">Zone <select id="catZone">${Object.entries(API.zones).map(([k,t]) => `<option value="${k}" ${k === cat.zone ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     </div>
     <p class="muted small" id="catInfo" style="margin:6px 0 12px"></p>
@@ -805,7 +816,7 @@ function vCatalogue(){
 function catRowHTML(e){
   const st = e.uicn ? `<span class="st ${statuts[e.uicn].cls}">${statuts[e.uicn].label}</span>` : '';
   return `<a class="row" href="#taxon-${e.id}">
-    <span class="thumb">${icon(groupOf(cat.q ? '' : cat.groupe).icon || '<path d="M6 30c8-8 16-8 24 0s16 8 24 0"/>', 34, 1.3)}</span>
+    <span class="thumb">${icon(cat.q ? '<path d="M4 24c10-12 28-12 36 0-8 12-26 12-36 0z"/><path d="M40 24l8-8v16z"/>' : catIcon(cat.groupe), 34, 1.3)}</span>
     <span class="txt"><h3>${esc(e.nom_fr || e.nom_scientifique)}</h3>${e.nom_fr ? `<span class="bin">${esc(e.nom_scientifique)}</span>` : `<span class="bin">${esc(e.famille || '')}</span>`}
       ${st}${e.occurrences_obis != null ? ` <span class="muted small">${fmt(e.occurrences_obis)} occurrence${e.occurrences_obis > 1 ? 's' : ''}</span>` : ''}</span></a>`;
 }
@@ -835,6 +846,17 @@ function paintCatalogue(){
     : `${fmt(cat.items.length)} espèce${cat.items.length > 1 ? 's' : ''} affichée${cat.items.length > 1 ? 's' : ''}` + (cat.total != null ? ` · ${fmt(cat.total)} taxons signalés par OBIS dans cette zone` : '');
   $('#catMore').innerHTML = cat.err ? '<button class="btn soft" type="button" data-cat-retry>Réessayer</button>'
     : (!cat.loading && cat.suivante) ? '<button class="btn soft" type="button" data-cat-more>Afficher plus d’espèces</button>' : '';
+  watchMore();
+}
+/* Chargement automatique de la suite quand le bas de la liste devient visible */
+let moreObs = null;
+function watchMore(){
+  if (!('IntersectionObserver' in window)) return;
+  if (!moreObs) moreObs = new IntersectionObserver(es => {
+    if (es.some(e => e.isIntersecting) && location.hash === '#catalogue' && cat.suivante && !cat.loading && !cat.err && !cat.q) { cat.page++; loadCatalogue(false); }
+  }, {rootMargin: '600px 0px'});
+  moreObs.disconnect();
+  const m = $('#catMore'); if (m && cat.suivante) moreObs.observe(m);
 }
 
 function vTaxon(id){

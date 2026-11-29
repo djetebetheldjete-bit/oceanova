@@ -35,7 +35,7 @@ Variables facultatives : `PORT`, `WORMS_API`, `OBIS_API`, `TAXONOMIA_API` (par d
 | `/api/labo/especes?q=&page=1` | Catalogue du laboratoire TAXONOMIA |
 | `/api/labo/espece/{uuid}` | Fiche du laboratoire : classification, profondeurs, années, points d'occurrence |
 
-Groupes : `poissons`, `mammiferes`, `mollusques`, `crustaces`. Zones : `monde`, `golfe-de-guinee`, `cote-d-ivoire` (rectangles approximatifs).
+Groupes : `poissons`, `mammiferes`, `mollusques`, `crustaces`, `tortues`, `cnidaires`, `echinodermes`, `eponges`, `algues`, `vers`, `oiseaux`. Zones : `monde`, `golfe-de-guinee`, `cote-d-ivoire` (rectangles approximatifs).
 
 ## Déploiement
 

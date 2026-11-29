@@ -10,7 +10,7 @@ const fake = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://f');
   calls.push(u.pathname + u.search);
   const json = (b, s = 200) => { res.writeHead(s, {'content-type': 'application/json'}); res.end(JSON.stringify(b)); };
-  const ids = {Actinopterygii: 10194, Elasmobranchii: 10193, Mammalia: 1837, Mollusca: 51, Crustacea: 1066};
+  const ids = {Actinopterygii: 10194, Elasmobranchii: 10193, Mammalia: 1837, Mollusca: 51, Crustacea: 1066, Aves: -999};
   let m;
   if ((m = u.pathname.match(/^\/worms\/AphiaIDByName\/(.+)$/))) return json(ids[decodeURIComponent(m[1])] ?? -999);
   if ((m = u.pathname.match(/^\/worms\/AphiaVernacularsByAphiaID\/(\d+)$/))) {
@@ -28,6 +28,7 @@ const fake = http.createServer((req, res) => {
   if (u.pathname === '/worms/AphiaRecordByAphiaID/127405') return json({AphiaID: 127405, scientificname: 'Mola mola', authority: '(Linnaeus, 1758)', rank: 'Species', status: 'accepted', isMarine: 1, isBrackish: 0, isFreshwater: 0, isExtinct: 0, family: 'Molidae', order: 'Tetraodontiformes', class: 'Teleostei', phylum: 'Chordata', url: 'https://www.marinespecies.org/aphia.php?p=taxdetails&id=127405'});
   if (u.pathname === '/worms/AphiaRecordByAphiaID/1') { res.writeHead(204); return res.end(); }
   if (u.pathname === '/worms/AphiaClassificationByAphiaID/127405') return json({AphiaID: 2, rank: 'Kingdom', scientificname: 'Animalia', child: {AphiaID: 1821, rank: 'Phylum', scientificname: 'Chordata', child: null}});
+  if (u.pathname === '/worms/AphiaRecordsByName/Aves') return json([{AphiaID: 1, scientificname: 'Aves', status: 'unaccepted'}, {AphiaID: 1836, scientificname: 'Aves', status: 'accepted'}]);
   if (u.pathname.startsWith('/worms/AphiaRecordsByName/')) return json([{AphiaID: 127405, scientificname: 'Mola mola', rank: 'Species', status: 'accepted', family: 'Molidae'}, {AphiaID: 5, scientificname: 'Mola', rank: 'Genus', status: 'accepted'}]);
   if (u.pathname.startsWith('/worms/AphiaRecordsByVernacular/')) return json([{AphiaID: 127405, scientificname: 'Mola mola', rank: 'Species', status: 'accepted'}]);
   const U = '11111111-2222-3333-4444-555555555555';
@@ -124,4 +125,14 @@ test('TAXONOMIA en veille (429) : le serveur patiente et réessaie', async () =>
   assert.equal(status, 200);
   assert.equal(body.total, 1);
   assert.equal(wakeHits, 3);
+});
+
+test('groupes élargis : nom ambigu résolu par la fiche acceptée, noms introuvables ignorés', async () => {
+  const {status} = await get('/api/catalogue?groupe=oiseaux');
+  assert.equal(status, 200);
+  assert.ok(calls.some(c => c.startsWith('/obis/checklist?taxonid=1836')), 'Aves -> 1836');
+  const p = await get('/api/catalogue?groupe=poissons&page=5000');
+  assert.equal(p.body.page, 999);
+  const sante = await get('/api/sante');
+  assert.equal(sante.body.groupes.cnidaires, 'Coraux et méduses');
 });

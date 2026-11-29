@@ -26,13 +26,21 @@ const TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS) || 15000;
 const CACHE_TTL_MS = 24 * 3600 * 1000;
 const CACHE_MAX = 5000;
 const PAGE_SIZE = 30;
+const MAX_PAGES = 999; // ~30 000 espèces par groupe et par zone
 
 /* Groupes de l'atlas : noms de taxons résolus en AphiaID auprès de WoRMS au premier usage */
 const GROUPES = {
-  poissons:   {titre: 'Poissons',    taxons: ['Actinopterygii', 'Elasmobranchii']},
-  mammiferes: {titre: 'Mammifères',  taxons: ['Mammalia']},
-  mollusques: {titre: 'Mollusques',  taxons: ['Mollusca']},
-  crustaces:  {titre: 'Crustacés',   taxons: ['Crustacea']}
+  poissons:     {titre: 'Poissons',           taxons: ['Actinopterygii', 'Elasmobranchii', 'Holocephali', 'Myxini', 'Petromyzonti']},
+  mammiferes:   {titre: 'Mammifères marins',  taxons: ['Mammalia']},
+  mollusques:   {titre: 'Mollusques',         taxons: ['Mollusca']},
+  crustaces:    {titre: 'Crustacés',          taxons: ['Crustacea']},
+  tortues:      {titre: 'Tortues marines',    taxons: ['Cheloniidae', 'Dermochelyidae']},
+  cnidaires:    {titre: 'Coraux et méduses',  taxons: ['Cnidaria']},
+  echinodermes: {titre: 'Étoiles et oursins', taxons: ['Echinodermata']},
+  eponges:      {titre: 'Éponges',            taxons: ['Porifera']},
+  algues:       {titre: 'Algues',             taxons: ['Rhodophyta', 'Phaeophyceae', 'Chlorophyta']},
+  vers:         {titre: 'Vers marins',        taxons: ['Annelida']},
+  oiseaux:      {titre: 'Oiseaux marins',     taxons: ['Aves']}
 };
 
 /* Zones : rectangles approximatifs (WKT, longitude latitude), annoncés comme tels dans l'application */
@@ -102,11 +110,18 @@ const qs = o => Object.entries(o).filter(([, v]) => v !== null && v !== undefine
 
 async function aphiaIdByName(name) {
   const id = await getJSON('worms', `${WORMS}/AphiaIDByName/${enc(name)}?${qs({marine_only: 'false'})}`);
-  if (typeof id !== 'number' || id <= 0) throw new SourceError(`Taxon « ${name} » introuvable dans WoRMS.`);
-  return id;
+  if (typeof id === 'number' && id > 0) return id;
+  /* -999 : plusieurs fiches portent ce nom ; on retient la fiche acceptée qui porte exactement ce nom */
+  const recs = await getJSON('worms', `${WORMS}/AphiaRecordsByName/${enc(name)}?${qs({like: 'false', marine_only: 'false', offset: 1})}`);
+  const r = Array.isArray(recs) ? recs.find(x => x && x.scientificname === name && x.status === 'accepted') : null;
+  if (r && r.AphiaID) return r.AphiaID;
+  throw new SourceError(`Taxon « ${name} » introuvable dans WoRMS.`);
 }
 async function groupIds(key) {
-  return Promise.all(GROUPES[key].taxons.map(aphiaIdByName));
+  /* Un nom introuvable n'empêche pas les autres de ce groupe */
+  const ids = (await Promise.all(GROUPES[key].taxons.map(n => aphiaIdByName(n).catch(() => null)))).filter(Boolean);
+  if (!ids.length) throw new SourceError('Groupe indisponible dans WoRMS pour le moment.');
+  return ids;
 }
 
 async function vernaculars(aphiaId) {
@@ -145,7 +160,7 @@ function checklistRow(r) {
 async function apiCatalogue(q) {
   const groupe = GROUPES[q.groupe] ? q.groupe : 'poissons';
   const zone = ZONES[q.zone] ? q.zone : 'monde';
-  const page = Math.max(0, Math.min(200, parseInt(q.page, 10) || 0));
+  const page = Math.max(0, Math.min(MAX_PAGES, parseInt(q.page, 10) || 0));
   const ids = await groupIds(groupe);
   const body = await getJSON('obis', `${OBIS}/checklist?${qs({taxonid: ids.join(','), geometry: ZONES[zone].wkt, size: PAGE_SIZE, skip: page * PAGE_SIZE})}`);
   if (!body || !Array.isArray(body.results)) throw new SourceError('Réponse OBIS inattendue.');
@@ -155,7 +170,7 @@ async function apiCatalogue(q) {
   return {
     groupe, zone, zone_titre: ZONES[zone].titre, page, taille_page: PAGE_SIZE,
     total_taxons_obis: Number.isFinite(body.total) ? body.total : null,
-    suivante: (page + 1) * PAGE_SIZE < (body.total || 0),
+    suivante: (page + 1) * PAGE_SIZE < (body.total || 0) && page < MAX_PAGES,
     especes: rows,
     source: {nom: 'OBIS (liste des taxons observés) et WoRMS (noms communs)', lu_le: new Date().toISOString()},
     avertissement: "Une espèce figure ici parce qu'au moins une observation a été publiée dans OBIS. Le nombre d'occurrences n'est pas une abondance."
@@ -295,7 +310,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/labo/especes') return send(res, 200, await apiLaboEspeces(q), undefined, {'cache-control': 'public, max-age=300'});
       const ml = p.match(/^\/api\/labo\/espece\/([0-9a-fA-F-]{36})$/);
       if (ml) return send(res, 200, await apiLaboEspece(ml[1]), undefined, {'cache-control': 'public, max-age=300'});
-      if (p === '/api/sante') return send(res, 200, {ok: true, labo: true, sources: health, groupes: Object.keys(GROUPES), zones: Object.fromEntries(Object.entries(ZONES).map(([k, z]) => [k, z.titre]))});
+      if (p === '/api/sante') return send(res, 200, {ok: true, labo: true, sources: health, groupes: Object.fromEntries(Object.entries(GROUPES).map(([k, g]) => [k, g.titre])), zones: Object.fromEntries(Object.entries(ZONES).map(([k, z]) => [k, z.titre]))});
       if (p === '/api/catalogue') return send(res, 200, await apiCatalogue(q), undefined, {'cache-control': 'public, max-age=3600'});
       if (p === '/api/recherche') return send(res, 200, await apiRecherche(q), undefined, {'cache-control': 'public, max-age=3600'});
       const m = p.match(/^\/api\/espece\/(\d+)$/);
