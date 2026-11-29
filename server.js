@@ -89,7 +89,7 @@ async function getJSON(source, url, opts = {}) {
     }
   }
 }
-async function fetchJSON(source, url, {ttl = CACHE_TTL_MS, timeout = TIMEOUT_MS} = {}) {
+async function fetchJSON(source, url, {ttl = CACHE_TTL_MS, timeout = TIMEOUT_MS, nocache = false} = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
   let res;
@@ -103,7 +103,7 @@ async function fetchJSON(source, url, {ttl = CACHE_TTL_MS, timeout = TIMEOUT_MS}
   if (res.status === 204 || res.status === 404) { cacheSet(url, null); return null; } // WoRMS : 204 = aucun résultat
   if (!res.ok) { const err = new SourceError(res.status === 429 || res.status === 503 ? `${NAMES[source]} est en train de démarrer, réessayez dans une minute.` : `${NAMES[source]} a répondu ${res.status}.`); err.upstream = res.status; throw err; }
   const body = await res.json();
-  cacheSet(url, body);
+  if (!nocache) cacheSet(url, body);
   return body;
 }
 const enc = encodeURIComponent;
@@ -249,20 +249,58 @@ async function allGroupIds() {
   const lists = await Promise.all(Object.keys(GROUPES).map(k => groupIds(k).catch(() => [])));
   return [...new Set(lists.flat())];
 }
+
+/* ---------- Ordre alphabétique : liste complète d'un groupe (et d'une zone), triée et gardée 24 h ---------- */
+const AZ_CHUNK = 2000;
+const azPending = new Map();
+async function fullList(groupe, zone, redlist) {
+  const k = `az:${redlist ? 'rl' : 'ck'}:${groupe}:${zone}`;
+  const hit = cacheGet(k, 24 * 3600e3); if (hit) return hit;
+  if (azPending.has(k)) return azPending.get(k);
+  const job = (async () => {
+    const ids = groupe === 'tous' ? await allGroupIds() : await groupIds(groupe);
+    const url = skip => `${OBIS}/checklist${redlist ? '/redlist' : ''}?${qs({taxonid: ids.join(','), geometry: ZONES[zone].wkt, size: AZ_CHUNK, skip})}`;
+    const opts = {nocache: true, timeout: 60000};
+    const first = await fetchJSON('obis', url(0), opts);
+    if (!first || !Array.isArray(first.results)) throw new SourceError('Réponse OBIS inattendue.');
+    const total = Number.isFinite(first.total) ? first.total : first.results.length;
+    const skips = []; for (let s = AZ_CHUNK; s < total; s += AZ_CHUNK) skips.push(s);
+    const rest = await pool(skips, 4, s => fetchJSON('obis', url(s), opts));
+    if (rest.some(r => !r || !Array.isArray(r.results))) throw new SourceError("OBIS n'a pas renvoyé la liste complète, réessayez dans un instant.");
+    const seen = new Set();
+    const rows = [first, ...rest].flatMap(r => r.results).map(checklistRow)
+      .filter(r => r.id && r.nom_scientifique && (!r.rang || r.rang === 'Species') && !seen.has(r.id) && seen.add(r.id))
+      .sort((a, b) => a.nom_scientifique.localeCompare(b.nom_scientifique, 'fr', {sensitivity: 'base'}));
+    const v = {rows, total};
+    cacheSet(k, v);
+    return v;
+  })();
+  azPending.set(k, job);
+  try { return await job; } finally { azPending.delete(k); }
+}
 async function apiCatalogue(q, {redlist = false} = {}) {
   const groupe = GROUPES[q.groupe] ? q.groupe : (redlist && q.groupe === 'tous' ? 'tous' : 'poissons');
   const zone = ZONES[q.zone] ? q.zone : 'monde';
   const page = Math.max(0, Math.min(MAX_PAGES, parseInt(q.page, 10) || 0));
-  const ids = groupe === 'tous' ? await allGroupIds() : await groupIds(groupe);
-  const body = await getJSON('obis', `${OBIS}/checklist${redlist ? '/redlist' : ''}?${qs({taxonid: ids.join(','), geometry: ZONES[zone].wkt, size: PAGE_SIZE, skip: page * PAGE_SIZE})}`);
-  if (!body || !Array.isArray(body.results)) throw new SourceError('Réponse OBIS inattendue.');
-  const rows = body.results.map(checklistRow).filter(r => r.id && r.nom_scientifique && (!r.rang || r.rang === 'Species'));
+  const az = q.tri === 'az';
+  let body, rows;
+  if (az) {
+    const all = await fullList(groupe, zone, redlist);
+    body = {total: all.total, especes: all.rows.length};
+    rows = all.rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map(r => ({...r}));
+  } else {
+    const ids = groupe === 'tous' ? await allGroupIds() : await groupIds(groupe);
+    body = await getJSON('obis', `${OBIS}/checklist${redlist ? '/redlist' : ''}?${qs({taxonid: ids.join(','), geometry: ZONES[zone].wkt, size: PAGE_SIZE, skip: page * PAGE_SIZE})}`);
+    if (!body || !Array.isArray(body.results)) throw new SourceError('Réponse OBIS inattendue.');
+    rows = body.results.map(checklistRow).filter(r => r.id && r.nom_scientifique && (!r.rang || r.rang === 'Species'));
+  }
   const names = await pool(rows, 6, r => vernaculars(r.id));
   rows.forEach((r, i) => { const v = names[i] || []; r.nom_fr = pickName(v, 'fr'); r.nom_en = pickName(v, 'en'); });
   return {
-    groupe, zone, zone_titre: ZONES[zone].titre, page, taille_page: PAGE_SIZE, liste_rouge: redlist,
+    groupe, zone, zone_titre: ZONES[zone].titre, page, taille_page: PAGE_SIZE, liste_rouge: redlist, tri: az ? 'az' : 'observations',
     total_taxons_obis: Number.isFinite(body.total) ? body.total : null,
-    suivante: (page + 1) * PAGE_SIZE < (body.total || 0) && page < MAX_PAGES,
+    total_especes: az ? body.especes : null,
+    suivante: (page + 1) * PAGE_SIZE < (az ? body.especes : (body.total || 0)) && page < MAX_PAGES,
     especes: rows,
     source: {nom: 'OBIS (liste des taxons observés) et WoRMS (noms communs)', lu_le: new Date().toISOString()},
     avertissement: "Une espèce figure ici parce qu'au moins une observation a été publiée dans OBIS. Le nombre d'occurrences n'est pas une abondance."

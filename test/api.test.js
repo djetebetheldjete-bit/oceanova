@@ -202,3 +202,13 @@ test('quiz du jour : 5 questions réelles, identiques pour une même date', asyn
   const z = await get('/api/quiz?date=1999-01-01');
   assert.equal(z.body.date, new Date().toISOString().slice(0, 10));
 });
+
+test('ordre alphabétique : liste complète triée A→Z puis découpée en pages', async () => {
+  const {status, body} = await get('/api/protegees?groupe=tous&zone=monde&tri=az');
+  assert.equal(status, 200);
+  assert.equal(body.tri, 'az');
+  const noms = body.especes.map(e => e.nom_scientifique);
+  assert.deepEqual(noms, noms.slice().sort((a, b) => a.localeCompare(b, 'fr', {sensitivity: 'base'})));
+  assert.equal(body.total_especes, 12);
+  assert.ok(body.especes[0].nom_fr, 'noms communs ajoutés à la page');
+});
