@@ -40,7 +40,7 @@ const GROUPES = {
   eponges:      {titre: 'Éponges',            taxons: ['Porifera']},
   algues:       {titre: 'Algues',             taxons: ['Rhodophyta', 'Phaeophyceae', 'Chlorophyta']},
   vers:         {titre: 'Vers marins',        taxons: ['Annelida']},
-  oiseaux:      {titre: 'Oiseaux marins',     taxons: ['Aves']}
+  oiseaux:      {titre: 'Oiseaux côtiers et marins', taxons: ['Aves']}
 };
 
 /* Zones : rectangles approximatifs (WKT, longitude latitude), annoncés comme tels dans l'application */

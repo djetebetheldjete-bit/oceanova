@@ -763,6 +763,7 @@ function vGate(){
 
 /* ===== Catalogue mondial en direct (WoRMS + OBIS via le serveur OCEANOVA) ===== */
 let API = null;           // réponse de /api/sante quand le serveur est joignable
+let apiPending = true;    // tant que /api/sante n'a pas répondu
 const cat = {groupe: 'poissons', zone: 'monde', page: 0, q: '', items: [], suivante: false, total: null, loading: false, err: null, zoneTitre: ''};
 statuts.EX = {label: 'Éteinte', cls: 'cr'}; statuts.EW = {label: "Éteinte à l'état sauvage", cls: 'cr'};
 const fmt = n => Number(n).toLocaleString('fr-FR');
@@ -787,8 +788,9 @@ async function apiGet(p){
   return j;
 }
 (typeof fetch === 'function' ? fetch('/api/sante') : Promise.reject()).then(r => r.ok ? r.json() : null).then(j => {
-  if (j && j.ok) { API = j; if (/^#(catalogue|taxon-|labo)/.test(location.hash)) route(); }
-}).catch(() => {});
+  if (j && j.ok) API = j;
+}).catch(() => {}).finally(() => { apiPending = false; if (/^#(catalogue|taxon-|labo)/.test(location.hash)) route(); });
+const pendingHTML = active => `<div class="screen"><h1>Atlas des espèces</h1>${segHTML(active)}<p class="muted" style="margin-top:18px">Connexion au serveur OCEANOVA…</p></div>`;
 
 const segHTML = active => `<div class="seg" role="tablist" aria-label="Source de l'atlas">
   <a role="tab" href="#atlas" aria-selected="${active === 'fiches'}">Fiches</a>
@@ -796,6 +798,7 @@ const segHTML = active => `<div class="seg" role="tablist" aria-label="Source de
   <a role="tab" href="#catalogue" aria-selected="${active === 'catalogue'}">Monde</a></div>`;
 
 function vCatalogue(){
+  if (!API && apiPending) return pendingHTML('catalogue');
   if (!API) return `<div class="screen"><h1>Atlas des espèces</h1>${segHTML('catalogue')}
     <div class="card" style="margin-top:16px"><h2 style="font-size:18px">Catalogue mondial WoRMS + OBIS</h2>
     <p class="muted" style="margin-top:8px">Des milliers d'espèces marines réelles, lues en direct dans les bases scientifiques de référence. Ce catalogue fonctionne dans la version en ligne de l'application, reliée à son serveur.</p>
@@ -866,6 +869,7 @@ function vTaxon(id){
 }
 async function loadTaxon(id){
   const box = $('#taxonView'); if (!box) return;
+  if (!API && apiPending) return;
   if (!API) { box.innerHTML = `<h1>Catalogue mondial</h1><p class="muted" style="margin-top:10px">Cette fiche se lit en direct dans WoRMS et OBIS : elle est disponible dans la version en ligne de l'application.</p><p style="margin-top:16px"><a class="btn" href="#atlas">Retour à l'atlas</a></p>`; box.removeAttribute('aria-busy'); return; }
   let t;
   try { t = await apiGet('/api/espece/' + id); }
@@ -916,6 +920,7 @@ async function loadTaxon(id){
 const labo = {q: '', page: 1, items: [], suivante: false, total: null, loading: false, err: null};
 
 function vLabo(){
+  if (!API && apiPending) return pendingHTML('labo');
   if (!API || !API.labo) return `<div class="screen"><h1>Atlas des espèces</h1>${segHTML('labo')}
     <div class="card" style="margin-top:16px"><h2 style="font-size:18px">Catalogue du laboratoire TAXONOMIA AI</h2>
     <p class="muted" style="margin-top:8px">Les espèces importées et vérifiées par le laboratoire TAXONOMIA. Ce catalogue fonctionne dans la version en ligne de l'application, reliée à son serveur.</p></div></div>`;
@@ -994,6 +999,7 @@ async function drawMap(el, points){
 }
 async function loadLaboFiche(id){
   const box = $('#laboView'); if (!box) return;
+  if (!API && apiPending) return;
   if (!API || !API.labo) { box.innerHTML = `<h1>Laboratoire TAXONOMIA</h1><p class="muted" style="margin-top:10px">Cette fiche est disponible dans la version en ligne de l'application.</p>`; box.removeAttribute('aria-busy'); return; }
   let t;
   try { t = await apiGet('/api/labo/espece/' + id); }
