@@ -227,6 +227,27 @@ async function apiRecherche(q) {
   return {requete: t, especes: out, source: {nom: 'WoRMS', lu_le: new Date().toISOString()}};
 }
 
+/* Totaux par groupe : nombre d'espèces (statistiques OBIS) et de taxons (liste OBIS), sans noms communs */
+async function apiTotaux(q) {
+  const zone = ZONES[q.zone] ? q.zone : 'monde';
+  const rows = await pool(Object.keys(GROUPES), 4, async k => {
+    const ids = await groupIds(k);
+    const f = {taxonid: ids.join(','), geometry: ZONES[zone].wkt};
+    const [st, ch] = await Promise.all([
+      getJSON('obis', `${OBIS}/statistics?${qs(f)}`).catch(() => null),
+      getJSON('obis', `${OBIS}/checklist?${qs({...f, size: 1})}`).catch(() => null)
+    ]);
+    return {groupe: k, titre: GROUPES[k].titre,
+      especes: st && Number.isFinite(st.species) ? st.species : null,
+      taxons: ch && Number.isFinite(ch.total) ? ch.total : null,
+      occurrences: st && Number.isFinite(st.records) ? st.records : null};
+  });
+  const groupes = rows.filter(Boolean);
+  const sum = key => groupes.every(g => g[key] != null) ? groupes.reduce((a, g) => a + g[key], 0) : null;
+  return {zone, zone_titre: ZONES[zone].titre, groupes, total_especes: sum('especes'), total_taxons: sum('taxons'),
+    source: {nom: 'OBIS (statistiques et liste des taxons)', lu_le: new Date().toISOString()}};
+}
+
 /* ---------- Laboratoire TAXONOMIA AI (catalogue vérifié, lecture publique) ----------
  * Le serveur appelle TAXONOMIA à la place du navigateur : aucune modification de sa sécurité (CORS) n'est nécessaire.
  * Le service gratuit de Render s'endort : le premier appel peut prendre près d'une minute.
@@ -307,6 +328,7 @@ const server = http.createServer(async (req, res) => {
       const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
       if (limited(ip)) return send(res, 429, {erreur: 'Trop de demandes, réessayez dans une minute.'});
       const q = Object.fromEntries(url.searchParams);
+      if (p === '/api/totaux') return send(res, 200, await apiTotaux(q), undefined, {'cache-control': 'public, max-age=3600'});
       if (p === '/api/labo/especes') return send(res, 200, await apiLaboEspeces(q), undefined, {'cache-control': 'public, max-age=300'});
       const ml = p.match(/^\/api\/labo\/espece\/([0-9a-fA-F-]{36})$/);
       if (ml) return send(res, 200, await apiLaboEspece(ml[1]), undefined, {'cache-control': 'public, max-age=300'});

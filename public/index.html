@@ -137,7 +137,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* Tableau de bord */
 .hello{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .role{display:inline-flex;align-items:center;gap:6px;background:var(--act-soft);color:light-dark(#9a3412,#ffb08a);font-weight:600;font-size:14px;padding:4px 12px;border-radius:999px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:10px;margin-top:18px}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
 .stat b{display:block;font:700 clamp(24px,5vw,30px)/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
 .stat span{font-size:13.5px;color:var(--muted)}
@@ -240,6 +240,7 @@ dialog::backdrop{background:rgba(5,15,22,.55)}
 .danger{color:light-dark(#b3261e,#ff8a80)}
 .seg{display:inline-grid;grid-template-columns:1fr 1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--surface2);margin-top:14px;width:min(100%,460px)}
 .seg a{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14.5px;color:var(--muted);text-align:center;padding:0 10px}
+.seg .n{font-size:12px;font-weight:500;opacity:.7;margin-left:4px;font-variant-numeric:tabular-nums}
 .seg a[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .zone{display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:600;font-size:14.5px}
 .zone select{flex:1;max-width:360px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 10px;font-size:15px}
@@ -561,7 +562,8 @@ function vLanding(){
     <h2 id="inside" style="font-size:clamp(24px,3.4vw,32px)">Dans votre espace</h2>
     <p class="muted" style="margin-top:6px">Une fois inscrit avec votre statut, vous accédez à :</p>
     <div class="stats">
-      <div class="stat"><b>${all.length}</b><span>fiches espèces</span></div>
+      ${TOT && TOT.total_especes ? `<div class="stat"><b>${fmtK(TOT.total_especes)}</b><span>espèces marines réelles (OBIS)</span></div>` : ''}
+      <div class="stat"><b>${all.length}</b><span>fiches détaillées</span></div>
       <div class="stat"><b>${threatened}</b><span>espèces menacées suivies</span></div>
       <div class="stat"><b>${campagnes.length}</b><span>campagnes à rejoindre</span></div>
     </div>
@@ -583,7 +585,7 @@ function vHow(){
 
 /* Actions par statut : ce qui fonctionne est actif, le reste est marqué « Prévu » */
 const ACTIONS = {
-  atlas:{t:"Explorer l'atlas", d:'Toutes les fiches espèces', i:I.book, href:'#atlas'},
+  atlas:{t:"Explorer l'atlas", d:'Des dizaines de milliers d’espèces marines', i:I.book, href:'#atlas'},
   fav:{t:'Mes favoris', d:'Les espèces que vous suivez', i:I.heart, href:'#atlas-favoris'},
   camp:{t:'Campagnes de sensibilisation', d:'Rendez-vous en cours et à venir', i:I.cal, href:'#campagnes'},
   obs:{t:'Soumettre une observation', d:'Espèce, lieu, date, photo', i:I.cam, open:'obs'},
@@ -597,7 +599,8 @@ const ROLE_ACTIONS = {visiteur:['atlas','fav','camp'], etudiant:['obs','atlas','
 const actionHTML = k => { const a = ACTIONS[k];
   const inner = `<span class="ai">${ico24(a.i)}</span><span style="flex:1"><strong>${a.t}</strong><small>${a.d}</small></span>${a.planned?'<span class="tag planned">Prévu</span>':ico24(I.chev)}`;
   if (a.planned) return `<div class="action" aria-disabled="true">${inner}</div>`;
-  return a.href ? `<a class="action" href="${a.href}">${inner}</a>` : `<button class="action" type="button" data-open="${a.open}">${inner}</button>`; };
+  const href = k === 'atlas' && API ? '#catalogue' : a.href;
+  return href ? `<a class="action" href="${href}">${inner}</a>` : `<button class="action" type="button" data-open="${a.open}">${inner}</button>`; };
 
 function vHome(){
   const r = roles[member.role], all = allSpecies();
@@ -608,7 +611,7 @@ function vHome(){
     <div class="hello"><h1>${member.name ? 'Bonjour, ' + esc(member.name) : 'Bienvenue'}</h1><span class="role">${r.label}</span></div>
     <p class="muted" style="margin-top:8px;max-width:62ch">${r.desc}</p>
     <div class="stats">
-      <a class="stat" href="#atlas" style="text-decoration:none"><b>${all.length}</b><span>espèces dans l'atlas</span></a>
+      ${TOT && TOT.total_especes ? `<a class="stat" href="#catalogue" style="text-decoration:none"><b>${fmtK(TOT.total_especes)}</b><span>espèces marines à explorer</span></a>` : `<a class="stat" href="#atlas" style="text-decoration:none"><b>${all.length}</b><span>espèces dans l'atlas</span></a>`}
       <a class="stat" href="#atlas-menacees" style="text-decoration:none"><b>${all.filter(e => isThreat(e.st)).length}</b><span>menacées</span></a>
       ${member.role === 'etudiant'
         ? `<div class="stat"><b>${observations.length}</b><span>observations</span></div>`
@@ -767,6 +770,7 @@ let apiPending = true;    // tant que /api/sante n'a pas répondu
 const cat = {groupe: 'poissons', zone: 'monde', page: 0, q: '', items: [], suivante: false, total: null, loading: false, err: null, zoneTitre: ''};
 statuts.EX = {label: 'Éteinte', cls: 'cr'}; statuts.EW = {label: "Éteinte à l'état sauvage", cls: 'cr'};
 const fmt = n => Number(n).toLocaleString('fr-FR');
+const fmtK = n => n >= 10000 ? Math.floor(n / 1000).toLocaleString('fr-FR') + ' k' : fmt(n);
 /* Pictogrammes des groupes du catalogue mondial (viewBox 48) */
 const CAT_ICONS = {
   tortues: '<ellipse cx="24" cy="25" rx="11" ry="13"/><path d="M24 12v26M13 25h22M16 15l-6-5M32 15l6-5M16 35l-6 5M32 35l6 5M24 12c0-4 0-6 0-6"/>',
@@ -789,13 +793,21 @@ async function apiGet(p){
 }
 (typeof fetch === 'function' ? fetch('/api/sante') : Promise.reject()).then(r => r.ok ? r.json() : null).then(j => {
   if (j && j.ok) API = j;
-}).catch(() => {}).finally(() => { apiPending = false; if (/^#(catalogue|taxon-|labo)/.test(location.hash)) route(); });
+}).catch(() => {}).finally(() => {
+  apiPending = false;
+  if (/^#(catalogue|taxon-|labo)/.test(location.hash)) route();
+  if (API) { syncAtlasLink(); apiGet('/api/totaux').then(j => { TOT = j; if (!location.hash || /^#(accueil|catalogue)?$/.test(location.hash)) route(); else paintChipsCounts(); }).catch(() => {}); }
+});
+let TOT = null;           // totaux OBIS par groupe (monde entier)
+const totOf = k => { const g = TOT && TOT.groupes.find(x => x.groupe === k); return g ? g.especes : null; };
+function syncAtlasLink(){ const a = document.querySelector('.tabbar [data-tab=atlas]'); if (a) a.setAttribute('href', API ? '#catalogue' : '#atlas'); }
+function paintChipsCounts(){ document.querySelectorAll('[data-cat-g]').forEach(b => { const n = totOf(b.dataset.catG); if (n != null && !b.querySelector('.n')) b.insertAdjacentHTML('beforeend', `<span class="n">${fmt(n)}</span>`); }); }
 const pendingHTML = active => `<div class="screen"><h1>Atlas des espèces</h1>${segHTML(active)}<p class="muted" style="margin-top:18px">Connexion au serveur OCEANOVA…</p></div>`;
 
 const segHTML = active => `<div class="seg" role="tablist" aria-label="Source de l'atlas">
-  <a role="tab" href="#atlas" aria-selected="${active === 'fiches'}">Fiches</a>
+  <a role="tab" href="#catalogue" aria-selected="${active === 'catalogue'}">Monde${TOT && TOT.total_especes ? ` <span class="n">${fmtK(TOT.total_especes)}</span>` : ''}</a>
   <a role="tab" href="#labo" aria-selected="${active === 'labo'}">Laboratoire</a>
-  <a role="tab" href="#catalogue" aria-selected="${active === 'catalogue'}">Monde</a></div>`;
+  <a role="tab" href="#atlas" aria-selected="${active === 'fiches'}">Fiches <span class="n">${allSpecies().length}</span></a></div>`;
 
 function vCatalogue(){
   if (!API && apiPending) return pendingHTML('catalogue');
@@ -806,7 +818,7 @@ function vCatalogue(){
   return `<div class="screen"><h1>Atlas des espèces</h1>${segHTML('catalogue')}
     <div class="searchbar">
       <form class="search" id="catSearch" role="search">${ico24(I.search)}<input type="search" id="catQ" value="${esc(cat.q)}" placeholder="Rechercher dans WoRMS (3 lettres min.)" autocomplete="off" aria-label="Rechercher une espèce dans WoRMS"></form>
-      <div class="chips" role="group" aria-label="Groupe">${Object.entries(Array.isArray(API.groupes) ? Object.fromEntries(Object.keys(groups).map(k => [k, groups[k].title])) : API.groupes).map(([k,t]) => `<button class="chip" type="button" data-cat-g="${k}" aria-pressed="${!cat.q && k === cat.groupe}">${esc(t)}</button>`).join('')}</div>
+      <div class="chips" role="group" aria-label="Groupe">${Object.entries(Array.isArray(API.groupes) ? Object.fromEntries(Object.keys(groups).map(k => [k, groups[k].title])) : API.groupes).map(([k,t]) => `<button class="chip" type="button" data-cat-g="${k}" aria-pressed="${!cat.q && k === cat.groupe}">${esc(t)}${totOf(k) != null ? `<span class="n">${fmt(totOf(k))}</span>` : ''}</button>`).join('')}</div>
       <label class="zone">Zone <select id="catZone">${Object.entries(API.zones).map(([k,t]) => `<option value="${k}" ${k === cat.zone ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
     </div>
     <p class="muted small" id="catInfo" style="margin:6px 0 12px"></p>
@@ -846,7 +858,7 @@ function paintCatalogue(){
   info.textContent = cat.err ? cat.err
     : cat.loading && !cat.items.length ? 'Lecture des bases scientifiques…'
     : cat.q ? `${cat.items.length} espèce${cat.items.length > 1 ? 's' : ''} trouvée${cat.items.length > 1 ? 's' : ''} dans WoRMS pour « ${cat.q} »`
-    : `${fmt(cat.items.length)} espèce${cat.items.length > 1 ? 's' : ''} affichée${cat.items.length > 1 ? 's' : ''}` + (cat.total != null ? ` · ${fmt(cat.total)} taxons signalés par OBIS dans cette zone` : '');
+    : `${fmt(cat.items.length)} espèce${cat.items.length > 1 ? 's' : ''} affichée${cat.items.length > 1 ? 's' : ''}` + (cat.zone === 'monde' && totOf(cat.groupe) != null ? ` sur ${fmt(totOf(cat.groupe))} espèces observées dans le monde` : cat.total != null ? ` · ${fmt(cat.total)} taxons signalés par OBIS dans cette zone` : '');
   $('#catMore').innerHTML = cat.err ? '<button class="btn soft" type="button" data-cat-retry>Réessayer</button>'
     : (!cat.loading && cat.suivante) ? '<button class="btn soft" type="button" data-cat-more>Afficher plus d’espèces</button>' : '';
   watchMore();

@@ -17,6 +17,7 @@ const fake = http.createServer((req, res) => {
     if (m[1] === '127405') return json([{vernacular: 'poisson-lune', language_code: 'fra'}, {vernacular: 'ocean sunfish', language_code: 'eng'}]);
     res.writeHead(204); return res.end();
   }
+  if (u.pathname === '/obis/statistics') return json({species: 1000, records: 50000, taxa: 1400});
   if (u.pathname === '/obis/checklist') {
     const tid = u.searchParams.get('taxonid');
     if (tid === '127405') return json({total: 1, results: [{taxonID: 127405, acceptedNameUsage: 'Mola mola', taxonRank: 'Species', records: 4321, category: 'VU'}]});
@@ -135,4 +136,12 @@ test('groupes élargis : nom ambigu résolu par la fiche acceptée, noms introuv
   assert.equal(p.body.page, 999);
   const sante = await get('/api/sante');
   assert.equal(sante.body.groupes.cnidaires, 'Coraux et méduses');
+});
+
+test('totaux : nombre d’espèces par groupe et total', async () => {
+  const {status, body} = await get('/api/totaux');
+  assert.equal(status, 200);
+  const ok = body.groupes.filter(g => g.especes === 1000);
+  assert.ok(ok.length >= 5, 'groupes résolus comptés');
+  assert.ok(body.groupes.length >= 5);
 });

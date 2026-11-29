@@ -32,6 +32,7 @@ Variables facultatives : `PORT`, `WORMS_API`, `OBIS_API`, `TAXONOMIA_API` (par d
 | `/api/catalogue?groupe=poissons&zone=golfe-de-guinee&page=0` | Espèces observées (OBIS) avec noms communs (WoRMS) |
 | `/api/espece/{AphiaID}` | Fiche en direct : WoRMS + OBIS |
 | `/api/recherche?q=mola` | Recherche par nom scientifique ou commun (WoRMS) |
+| `/api/totaux?zone=monde` | Nombre d'espèces observées par groupe (statistiques OBIS) |
 | `/api/labo/especes?q=&page=1` | Catalogue du laboratoire TAXONOMIA |
 | `/api/labo/espece/{uuid}` | Fiche du laboratoire : classification, profondeurs, années, points d'occurrence |
 
