@@ -238,6 +238,17 @@ dialog::backdrop{background:rgba(5,15,22,.55)}
 .menu li{border-bottom:1px solid var(--line)}.menu li:last-child{border:0}
 .menu button,.menu a{width:100%;display:flex;justify-content:space-between;align-items:center;min-height:56px;background:none;border:0;padding:0 4px;text-align:left;cursor:pointer;text-decoration:none;font-weight:500}
 .danger{color:light-dark(#b3261e,#ff8a80)}
+.sp-hero img.ph-main{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph-credit{position:absolute;left:10px;bottom:10px;right:190px;margin:0;font-size:12px;line-height:1.35;color:#fff;background:rgba(6,20,30,.62);padding:4px 8px;border-radius:8px;width:fit-content;max-width:calc(100% - 200px)}
+.ph-credit a{color:#bfe6ff}
+.sp-hero[data-small="1"] .ph-credit{right:10px;max-width:calc(100% - 20px);font-size:11px}
+.ph-none{position:absolute;left:12px;top:12px;color:#cfeef2;opacity:.85}
+@media(max-width:520px){.ph-credit{right:10px;bottom:auto;top:10px;max-width:calc(100% - 20px)}}
+.strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 2px 2px}
+.strip button{flex:none;width:64px;height:64px;padding:0;border-radius:12px;overflow:hidden;border:2px solid transparent;background:var(--surface2);cursor:pointer;scroll-snap-align:start}
+.strip button[aria-pressed=true]{border-color:var(--act)}
+.strip img{width:100%;height:100%;object-fit:cover;display:block}
+
 .seg{display:inline-grid;grid-template-columns:1fr 1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--surface2);margin-top:14px;width:min(100%,460px)}
 .seg a{display:flex;align-items:center;justify-content:center;min-height:40px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14.5px;color:var(--muted);text-align:center;padding:0 10px}
 .seg .n{font-size:12px;font-weight:500;opacity:.7;margin-left:4px;font-variant-numeric:tabular-nums}
@@ -622,7 +633,7 @@ function vHome(){
       <div class="grid g2">${ROLE_ACTIONS[member.role].map(actionHTML).join('')}</div></section>
     <section class="sec"><div class="sec-h"><h2>Espèce du jour</h2><a href="#atlas">Tout l'atlas</a></div>
       <a class="card spot" href="#espece-${spot.id}">
-        <div class="sp-hero" style="aspect-ratio:4/3;border-radius:14px">${photoGet(spot.s) ? `<img src="${photoGet(spot.s)}" alt="">` : icon(groupOf(spot.g).icon, 56, 1.2)}</div>
+        <div class="sp-hero" style="aspect-ratio:4/3;border-radius:14px"${photoGet(spot.s) ? '' : ` data-hero="${esc(spot.s)}" data-small="1"`}>${photoGet(spot.s) ? `<img src="${photoGet(spot.s)}" alt="">` : icon(groupOf(spot.g).icon, 56, 1.2)}</div>
         <div><span class="tag">${groupOf(spot.g).title}</span><h3 style="font-size:22px;margin-top:8px">${esc(spot.n)}</h3><span class="bin">${esc(spot.s)}</span>
           <p style="margin-top:8px">${stBadge(spot)}</p>${spot.x.f ? `<p class="muted" style="margin-top:10px">${spot.x.f}</p>` : ''}</div>
       </a></section>
@@ -640,7 +651,7 @@ function vHome(){
 
 function rowHTML(e){
   return `<a class="row" href="#espece-${e.id}">
-    <span class="thumb">${thumbHTML(e)}</span>
+    <span class="thumb"${photoGet(e.s) || !isBinomial(e.s) ? '' : ` data-ph="${esc(e.s)}"`}>${thumbHTML(e)}</span>
     <span class="txt"><h3>${esc(e.n)}</h3><span class="bin">${esc(e.s)}</span>${stBadge(e)}${e.mine ? ' <span class="mine">Ajoutée par vous</span>' : ''}</span>
     <button class="icon-btn fav" type="button" data-fav="${e.id}" aria-pressed="${favs.has(e.id)}" aria-label="${favs.has(e.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'} : ${esc(e.n)}">${ico24(I.heart)}</button>
   </a>`;
@@ -674,6 +685,7 @@ function fillAtlas(filter){
   if (q) list = list.filter(e => (e.n + ' ' + e.s).toLowerCase().includes(q));
   $('#list').innerHTML = list.map(rowHTML).join('');
   $('#count').textContent = list.length + (list.length > 1 ? ' espèces' : ' espèce');
+  hydratePhotos($('#list'));
   const em = $('#empty'); em.hidden = list.length > 0;
   em.innerHTML = filter === 'favoris' && !q ? 'Aucun favori pour l’instant. Touchez le cœur d’une espèce pour la suivre.' : 'Aucune espèce ne correspond à cette recherche.';
 }
@@ -686,8 +698,8 @@ function vSpecies(id){
   const wiki = 'https://fr.wikipedia.org/wiki/' + encodeURIComponent(e.s.replace(' ','_'));
   const iucn = 'https://www.iucnredlist.org/search?query=' + encodeURIComponent(e.s);
   return `<article class="screen" aria-labelledby="spT">
-    <div class="sp-hero" id="spHero">${ph ? `<img src="${ph}" alt="Photo : ${esc(e.n)}">` : icon(groupOf(e.g).icon, 72, 1.1)}
-      <label class="upl">${ico24(I.cam)}<span>${ph ? 'Changer la photo' : 'Ajouter une photo'}</span><input type="file" accept="image/*" data-up="${esc(e.s)}"></label></div>
+    <div class="sp-hero" id="spHero"${ph ? '' : ` data-hero="${esc(e.s)}"`}>${ph ? `<img src="${ph}" alt="Photo : ${esc(e.n)}">` : icon(groupOf(e.g).icon, 72, 1.1)}
+      <label class="upl">${ico24(I.cam)}<span>${ph ? 'Changer ma photo' : 'Ajouter ma photo'}</span><input type="file" accept="image/*" data-up="${esc(e.s)}"></label></div>
     <div class="sp-title">
       <div><span class="tag">${groupOf(e.g).title}</span><h1 id="spT" style="margin-top:10px">${esc(e.n)}</h1><span class="bin">${esc(e.s)}</span>${e.mine ? '<span class="mine">Ajoutée par vous</span>' : ''}</div>
       <button class="icon-btn fav" style="position:static" type="button" data-fav="${e.id}" aria-pressed="${favs.has(e.id)}" aria-label="${favs.has(e.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${ico24(I.heart)}</button>
@@ -796,7 +808,7 @@ async function apiGet(p){
 }).catch(() => {}).finally(() => {
   apiPending = false;
   if (/^#(catalogue|taxon-|labo)/.test(location.hash)) route();
-  if (API) { syncAtlasLink(); apiGet('/api/totaux').then(j => { TOT = j; if (!location.hash || /^#(accueil|catalogue)?$/.test(location.hash)) route(); else paintChipsCounts(); }).catch(() => {}); }
+  if (API) { syncAtlasLink(); hydratePhotos($('#ecran')); apiGet('/api/totaux').then(j => { TOT = j; if (!location.hash || /^#(accueil|catalogue)?$/.test(location.hash)) route(); else paintChipsCounts(); }).catch(() => {}); }
 });
 let TOT = null;           // totaux OBIS par groupe (monde entier)
 const totOf = k => { const g = TOT && TOT.groupes.find(x => x.groupe === k); return g ? g.especes : null; };
@@ -831,7 +843,7 @@ function vCatalogue(){
 function catRowHTML(e){
   const st = e.uicn ? `<span class="st ${statuts[e.uicn].cls}">${statuts[e.uicn].label}</span>` : '';
   return `<a class="row" href="#taxon-${e.id}">
-    <span class="thumb">${icon(cat.q ? '<path d="M4 24c10-12 28-12 36 0-8 12-26 12-36 0z"/><path d="M40 24l8-8v16z"/>' : catIcon(cat.groupe), 34, 1.3)}</span>
+    <span class="thumb" data-ph="${esc(e.nom_scientifique)}">${icon(cat.q ? '<path d="M4 24c10-12 28-12 36 0-8 12-26 12-36 0z"/><path d="M40 24l8-8v16z"/>' : catIcon(cat.groupe), 34, 1.3)}</span>
     <span class="txt"><h3>${esc(e.nom_fr || e.nom_scientifique)}</h3>${e.nom_fr ? `<span class="bin">${esc(e.nom_scientifique)}</span>` : `<span class="bin">${esc(e.famille || '')}</span>`}
       ${st}${e.occurrences_obis != null ? ` <span class="muted small">${fmt(e.occurrences_obis)} occurrence${e.occurrences_obis > 1 ? 's' : ''}</span>` : ''}</span></a>`;
 }
@@ -854,6 +866,7 @@ async function loadCatalogue(reset){
 function paintCatalogue(){
   const list = $('#catList'); if (!list) return;
   list.innerHTML = cat.items.map(catRowHTML).join('') + (cat.loading ? Array.from({length: 6}, () => '<div class="row skel" aria-hidden="true"><span class="thumb"></span><span class="txt"><span class="bar"></span><span class="bar short"></span></span></div>').join('') : '');
+  hydratePhotos(list);
   const info = $('#catInfo');
   info.textContent = cat.err ? cat.err
     : cat.loading && !cat.items.length ? 'Lecture des bases scientifiques…'
@@ -893,7 +906,7 @@ async function loadTaxon(id){
   const lu = new Date(t.source.lu_le).toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'});
   document.title = (t.nom_fr || t.nom_scientifique) + ' — OCEANOVA';
   box.innerHTML = `
-    <div class="sp-hero">${icon('<path d="M4 24c10-12 28-12 36 0-8 12-26 12-36 0z"/><path d="M40 24l8-8v16z"/>', 72, 1.1)}</div>
+    <div class="sp-hero" data-hero="${esc(t.nom_scientifique)}">${icon('<path d="M4 24c10-12 28-12 36 0-8 12-26 12-36 0z"/><path d="M40 24l8-8v16z"/>', 72, 1.1)}</div>
     <div class="sp-title"><div>
       <span class="tag">${esc([t.classe, t.famille].filter(Boolean).join(' · ') || 'Catalogue mondial')}</span>
       <h1 id="spT" style="margin-top:10px">${esc(t.nom_fr || t.nom_scientifique)}</h1>
@@ -925,6 +938,7 @@ async function loadTaxon(id){
       </div>
     </div>`;
   box.removeAttribute('aria-busy');
+  hydratePhotos(box);
 }
 
 
@@ -946,7 +960,7 @@ function vLabo(){
 }
 function laboRowHTML(e){
   return `<a class="row" href="#labo-${e.id}">
-    <span class="thumb">${icon('<path d="M4 24c10-12 28-12 36 0-8 12-26 12-36 0z"/><path d="M40 24l8-8v16z"/>', 34, 1.3)}</span>
+    <span class="thumb" data-ph="${esc(e.nom_scientifique)}">${icon('<path d="M4 24c10-12 28-12 36 0-8 12-26 12-36 0z"/><path d="M40 24l8-8v16z"/>', 34, 1.3)}</span>
     <span class="txt"><h3>${esc(e.nom_commun ? e.nom_commun.charAt(0).toUpperCase() + e.nom_commun.slice(1) : e.nom_scientifique)}</h3>
       <span class="bin">${esc(e.nom_commun ? e.nom_scientifique : [e.classe, e.famille].filter(Boolean).join(' · '))}</span>
       <span class="muted small">${e.occurrences != null ? fmt(e.occurrences) + ' occurrence' + (e.occurrences > 1 ? 's' : '') + ' au laboratoire' : ''}</span>${e.sensible ? ' <span class="tag">Espèce sensible</span>' : ''}</span></a>`;
@@ -964,6 +978,7 @@ async function loadLabo(reset){
 function paintLabo(){
   const list = $('#laboList'); if (!list) return;
   list.innerHTML = labo.items.map(laboRowHTML).join('') + (labo.loading ? Array.from({length: 4}, () => '<div class="row skel" aria-hidden="true"><span class="thumb"></span><span class="txt"><span class="bar"></span><span class="bar short"></span></span></div>').join('') : '');
+  hydratePhotos(list);
   $('#laboInfo').textContent = labo.err ? labo.err
     : labo.loading && !labo.items.length ? 'Connexion au laboratoire TAXONOMIA… (jusqu’à une minute s’il était en veille)'
     : labo.total === 0 ? (labo.q ? `Aucune espèce du laboratoire ne correspond à « ${labo.q} ».` : 'Le laboratoire n’a encore importé aucune espèce.')
@@ -1022,7 +1037,8 @@ async function loadLaboFiche(id){
   const range = (a, b, u, f = fmt) => a == null && b == null ? 'Non renseigné' : a === b ? `${f(a)}${u}` : `${a == null ? '?' : f(a)} à ${b == null ? '?' : f(b)}${u}`;
   document.title = nom + ' — OCEANOVA';
   box.innerHTML = `
-    <div class="sp-title" style="margin-top:0"><div>
+    <div class="sp-hero" data-hero="${esc(t.nom_scientifique)}">${icon('<path d="M4 24c10-12 28-12 36 0-8 12-26 12-36 0z"/><path d="M40 24l8-8v16z"/>', 72, 1.1)}</div>
+    <div class="sp-title"><div>
       <span class="tag">Laboratoire TAXONOMIA</span>
       <h1 id="spT" style="margin-top:10px">${esc(nom)}</h1>
       <span class="bin">${esc(t.nom_scientifique)}${t.autorite ? ` <span style="font-style:normal">${esc(t.autorite)}</span>` : ''}</span>
@@ -1053,7 +1069,65 @@ async function loadLaboFiche(id){
       </div>
     </div>`;
   box.removeAttribute('aria-busy');
+  hydratePhotos(box);
   if (t.carte.points.length) drawMap($('#laboMap'), t.carte.points);
+}
+
+
+/* ===== Photos réelles (iNaturalist, licences libres, via le serveur OCEANOVA) ===== */
+const PHOTOS = new Map();               // nom scientifique -> promesse {photos:[...]}
+let phActive = 0; const phQueue = [];
+function phRun(){ while (phActive < 3 && phQueue.length) { const job = phQueue.shift(); phActive++; job().finally(() => { phActive--; phRun(); }); } }
+function getPhotos(nom, galerie = false){
+  if (!API || !nom) return Promise.resolve(null);
+  const key = nom + (galerie ? '|g' : '');
+  if (PHOTOS.has(key)) return PHOTOS.get(key);
+  const pr = new Promise(res => { phQueue.push(() => apiGet(`/api/photos?nom=${encodeURIComponent(nom)}${galerie ? '&galerie=1' : ''}`).then(res, () => res(null))); phRun(); });
+  PHOTOS.set(key, pr);
+  pr.then(r => { if (!r) PHOTOS.delete(key); });
+  return pr;
+}
+const isBinomial = s => /^[A-Z][a-z-]+ [a-z-]+( [a-z-]+)?$/.test(String(s || '').trim());
+const creditHTML = p => `Photo : ${esc(p.credit || 'auteur iNaturalist')} · ${esc(p.licence)} · <a href="${esc(p.page)}" target="_blank" rel="noopener">iNaturalist</a>`;
+
+let phObs = null;
+function hydratePhotos(root){
+  if (!API || !root) return;
+  if (!phObs && 'IntersectionObserver' in window) phObs = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return; phObs.unobserve(e.target); fillThumb(e.target);
+  }), {rootMargin: '300px 0px'});
+  root.querySelectorAll('[data-ph]:not([data-done])').forEach(el => { el.dataset.done = '1'; phObs ? phObs.observe(el) : fillThumb(el); });
+  root.querySelectorAll('[data-hero]:not([data-done])').forEach(el => { el.dataset.done = '1'; fillHero(el); });
+}
+async function fillThumb(el){
+  const r = await getPhotos(el.dataset.ph);
+  const p = r && r.photos && r.photos[0];
+  if (!p || !document.body.contains(el)) return;
+  const img = new Image(); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = p.miniature;
+  img.onload = () => { el.innerHTML = ''; el.appendChild(img); el.title = `${p.credit} (${p.licence})`; };
+}
+async function fillHero(el){
+  const r = await getPhotos(el.dataset.hero, el.dataset.small !== '1');
+  const list = r && r.photos ? r.photos : [];
+  if (!list.length || !document.body.contains(el)) { if (document.body.contains(el) && el.dataset.small !== '1') el.insertAdjacentHTML('beforeend', '<span class="ph-none small">Aucune photo sous licence libre trouvée</span>'); return; }
+  const show = i => {
+    const p = list[i];
+    let img = el.querySelector('img.ph-main');
+    if (!img) { img = document.createElement('img'); img.className = 'ph-main'; img.decoding = 'async'; el.prepend(img); }
+    img.alt = 'Photo de ' + el.dataset.hero; img.src = el.dataset.small === '1' ? p.moyenne : p.grande;
+    img.onerror = () => { if (img.src !== p.moyenne) img.src = p.moyenne; };
+    el.querySelectorAll('svg').forEach(s => s.remove());
+    let cap = el.querySelector('.ph-credit'); if (!cap) { cap = document.createElement('p'); cap.className = 'ph-credit'; el.appendChild(cap); }
+    cap.innerHTML = creditHTML(p);
+    el.querySelectorAll('.strip button').forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+  };
+  show(0);
+  if (el.dataset.small !== '1' && list.length > 1) {
+    const strip = document.createElement('div'); strip.className = 'strip'; strip.setAttribute('aria-label', 'Autres photos');
+    strip.innerHTML = list.map((p, i) => `<button type="button" aria-label="Photo ${i + 1} sur ${list.length}" aria-pressed="${i === 0}"><img src="${esc(p.miniature)}" alt="" loading="lazy"></button>`).join('');
+    strip.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); show([...strip.children].indexOf(b)); });
+    el.after(strip);
+  }
 }
 
 /* ===== Routeur ===== */
@@ -1098,6 +1172,7 @@ function route(){
   if (!sameScreen) window.scrollTo(0, 0);
   if (lastRoute && !sameScreen) main.focus({preventScroll:true});
   lastRoute = h;
+  hydratePhotos(main);
 }
 
 /* ===== Interactions ===== */

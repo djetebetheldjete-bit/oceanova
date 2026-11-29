@@ -17,6 +17,14 @@ const fake = http.createServer((req, res) => {
     if (m[1] === '127405') return json([{vernacular: 'poisson-lune', language_code: 'fra'}, {vernacular: 'ocean sunfish', language_code: 'eng'}]);
     res.writeHead(204); return res.end();
   }
+  if (u.pathname === '/inat/taxa' && u.searchParams.get('q') === 'Mola mola') return json({results: [
+    {id: 47227, name: 'Mola mola', default_photo: {id: 1, license_code: 'cc-by-nc', attribution: '(c) Ana, some rights reserved (CC BY-NC)', square_url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/1/square.jpg', medium_url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/1/medium.jpg'}}]});
+  if (u.pathname === '/inat/taxa' && u.searchParams.get('q') === 'Gadus morhua') return json({results: [
+    {id: 2, name: 'Gadus morhua', default_photo: {id: 9, license_code: null, attribution: '(c) X, all rights reserved', medium_url: 'https://static.inaturalist.org/photos/9/medium.jpg'}}]});
+  if (u.pathname === '/inat/taxa/47227') return json({results: [{id: 47227, taxon_photos: [
+    {photo: {id: 1, license_code: 'cc-by-nc', medium_url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/1/medium.jpg'}},
+    {photo: {id: 2, license_code: 'cc0', attribution: 'no rights reserved', medium_url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/2/medium.jpg', large_url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/2/large.jpg'}},
+    {photo: {id: 3, license_code: 'cc-by', medium_url: 'https://evil.example.com/x.jpg'}}]}]});
   if (u.pathname === '/obis/statistics') return json({species: 1000, records: 50000, taxa: 1400});
   if (u.pathname === '/obis/checklist') {
     const tid = u.searchParams.get('taxonid');
@@ -49,6 +57,7 @@ test.before(async () => {
   process.env.WORMS_API = `http://127.0.0.1:${fp}/worms`;
   process.env.OBIS_API = `http://127.0.0.1:${fp}/obis`;
   process.env.TAXONOMIA_API = `http://127.0.0.1:${fp}/taxo`;
+  process.env.INAT_API = `http://127.0.0.1:${fp}/inat`;
   const {server} = require('../server.js');
   await new Promise(r => server.listen(0, r));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -144,4 +153,16 @@ test('totaux : nombre d’espèces par groupe et total', async () => {
   const ok = body.groupes.filter(g => g.especes === 1000);
   assert.ok(ok.length >= 5, 'groupes résolus comptés');
   assert.ok(body.groupes.length >= 5);
+});
+
+test('photos : licences libres seulement, crédit conservé, hôtes d’images contrôlés', async () => {
+  const a = await get('/api/photos?nom=Mola%20mola&galerie=1');
+  assert.equal(a.status, 200);
+  assert.equal(a.body.photos.length, 2, 'doublon et hôte inconnu écartés');
+  assert.equal(a.body.photos[0].licence, 'CC BY-NC');
+  assert.match(a.body.photos[0].credit, /Ana/);
+  assert.equal(a.body.photos[1].grande, 'https://inaturalist-open-data.s3.amazonaws.com/photos/2/large.jpg');
+  const b = await get('/api/photos?nom=Gadus%20morhua');
+  assert.equal(b.body.photos.length, 0, 'tous droits réservés : refusée');
+  assert.equal((await get('/api/photos?nom=<script>')).status, 400);
 });

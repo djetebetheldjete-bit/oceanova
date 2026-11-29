@@ -6,6 +6,7 @@ Application web (mobile d'abord) et petite passerelle vers les bases scientifiqu
 
 - **TAXONOMIA AI** (laboratoire) : espèces importées et vérifiées par les chercheurs, avec profondeurs, années et carte des occurrences (positions floutées pour les espèces sensibles) ;
 - **WoRMS** (World Register of Marine Species) : noms valides, noms communs, classification ;
+- **iNaturalist** : photos d'espèces, uniquement sous licence libre (Creative Commons ou CC0), toujours affichées avec l'auteur et la licence ;
 - **OBIS** (Ocean Biodiversity Information System) : espèces réellement observées par zone, nombre d'occurrences publiées, catégorie de la Liste rouge quand OBIS la fournit.
 
 ## Règles
@@ -32,6 +33,7 @@ Variables facultatives : `PORT`, `WORMS_API`, `OBIS_API`, `TAXONOMIA_API` (par d
 | `/api/catalogue?groupe=poissons&zone=golfe-de-guinee&page=0` | Espèces observées (OBIS) avec noms communs (WoRMS) |
 | `/api/espece/{AphiaID}` | Fiche en direct : WoRMS + OBIS |
 | `/api/recherche?q=mola` | Recherche par nom scientifique ou commun (WoRMS) |
+| `/api/photos?nom=Mola%20mola&galerie=1` | Photos sous licence libre (iNaturalist), avec crédit |
 | `/api/totaux?zone=monde` | Nombre d'espèces observées par groupe (statistiques OBIS) |
 | `/api/labo/especes?q=&page=1` | Catalogue du laboratoire TAXONOMIA |
 | `/api/labo/espece/{uuid}` | Fiche du laboratoire : classification, profondeurs, années, points d'occurrence |

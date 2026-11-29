@@ -21,6 +21,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const WORMS = (process.env.WORMS_API || 'https://www.marinespecies.org/rest').replace(/\/$/, '');
 const OBIS = (process.env.OBIS_API || 'https://api.obis.org/v3').replace(/\/$/, '');
 const TAXO = (process.env.TAXONOMIA_API || 'https://taxonomia-api-f4zd.onrender.com').replace(/\/$/, '');
+const INAT = (process.env.INAT_API || 'https://api.inaturalist.org/v1').replace(/\/$/, '');
 const PUBLIC = path.join(__dirname, 'public');
 const TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS) || 15000;
 const CACHE_TTL_MS = 24 * 3600 * 1000;
@@ -69,9 +70,9 @@ function cacheSet(k, v) {
 class SourceError extends Error {
   constructor(message, status = 502) { super(message); this.status = status; }
 }
-const health = {worms: null, obis: null, taxonomia: null};
+const health = {worms: null, obis: null, taxonomia: null, inat: null};
 
-const NAMES = {worms: 'WoRMS', obis: 'OBIS', taxonomia: 'TAXONOMIA'};
+const NAMES = {worms: 'WoRMS', obis: 'OBIS', taxonomia: 'TAXONOMIA', inat: 'iNaturalist'};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function getJSON(source, url, opts = {}) {
   const {ttl = CACHE_TTL_MS, wake = false} = opts;
@@ -248,6 +249,51 @@ async function apiTotaux(q) {
     source: {nom: 'OBIS (statistiques et liste des taxons)', lu_le: new Date().toISOString()}};
 }
 
+/* ---------- Photos : iNaturalist, licences libres uniquement ----------
+ * Seules les photos sous licence Creative Commons (ou CC0) sont gardées, avec l'auteur et la licence.
+ * iNaturalist demande de rester sous 60 requêtes par minute : les appels sont espacés et mis en cache 7 jours.
+ */
+const FREE = {'cc0': 'CC0', 'cc-by': 'CC BY', 'cc-by-sa': 'CC BY-SA', 'cc-by-nc': 'CC BY-NC', 'cc-by-nc-sa': 'CC BY-NC-SA', 'cc-by-nd': 'CC BY-ND', 'cc-by-nc-nd': 'CC BY-NC-ND'};
+const PHOTO_TTL = 7 * 24 * 3600 * 1000;
+const IMG_HOSTS = /^https:\/\/(static\.inaturalist\.org|inaturalist-open-data\.s3\.amazonaws\.com)\//;
+let inatNext = 0;
+async function inatGet(url) {
+  const hit = cacheGet(url, PHOTO_TTL);
+  if (hit !== undefined) return hit;
+  const wait = Math.max(0, inatNext - Date.now());
+  inatNext = Math.max(Date.now(), inatNext) + 1100;          // ~55 requêtes par minute au plus
+  if (wait > 20000) throw new SourceError('Trop de photos demandées en même temps, réessayez dans un instant.', 503);
+  if (wait) await sleep(wait);
+  return getJSON('inat', url, {ttl: PHOTO_TTL});
+}
+function photoOf(p, inatId) {
+  if (!p || !FREE[p.license_code]) return null;
+  const sq = p.square_url || p.url, med = p.medium_url || (sq && sq.replace('/square.', '/medium.'));
+  if (!med || !IMG_HOSTS.test(med)) return null;
+  return {miniature: (sq && IMG_HOSTS.test(sq)) ? sq : med, moyenne: med, grande: p.large_url && IMG_HOSTS.test(p.large_url) ? p.large_url : med.replace('/medium.', '/large.'),
+    credit: String(p.attribution || '').slice(0, 200), licence: FREE[p.license_code],
+    page: `https://www.inaturalist.org/photos/${Number(p.id) || ''}`, source: 'iNaturalist', taxon: `https://www.inaturalist.org/taxa/${inatId}`};
+}
+async function apiPhotos(q) {
+  const nom = String(q.nom || '').trim().replace(/\s+/g, ' ');
+  if (!/^[A-Z][a-z-]+ [a-z-]+( [a-z-]+)?$/.test(nom)) throw new SourceError('Nom scientifique attendu (Genre espèce).', 400);
+  const galerie = q.galerie === '1';
+  const body = await inatGet(`${INAT}/taxa?${qs({q: nom, rank: 'species,subspecies', per_page: 10, is_active: 'true'})}`);
+  const t = body && Array.isArray(body.results) ? body.results.find(r => r && String(r.name).toLowerCase() === nom.toLowerCase()) : null;
+  if (!t) return {nom, photos: [], source: 'iNaturalist'};
+  let photos = [photoOf(t.default_photo, t.id)].filter(Boolean);
+  if (galerie) {
+    const full = await inatGet(`${INAT}/taxa/${Number(t.id)}`).catch(() => null);
+    const r = full && Array.isArray(full.results) ? full.results[0] : null;
+    if (r && Array.isArray(r.taxon_photos)) {
+      const more = r.taxon_photos.map(tp => photoOf(tp && tp.photo, t.id)).filter(Boolean);
+      const seen = new Set(photos.map(p => p.moyenne));
+      photos = photos.concat(more.filter(p => !seen.has(p.moyenne) && seen.add(p.moyenne))).slice(0, 8);
+    }
+  }
+  return {nom, inat_id: t.id, photos, source: 'iNaturalist (photos sous licence libre)'};
+}
+
 /* ---------- Laboratoire TAXONOMIA AI (catalogue vérifié, lecture publique) ----------
  * Le serveur appelle TAXONOMIA à la place du navigateur : aucune modification de sa sécurité (CORS) n'est nécessaire.
  * Le service gratuit de Render s'endort : le premier appel peut prendre près d'une minute.
@@ -307,7 +353,7 @@ function limited(ip) {
   const recent = w.filter(t => now - t < 60000);
   recent.push(now); hits.set(ip, recent);
   if (hits.size > 10000) hits.clear();
-  return recent.length > 120;
+  return recent.length > 300;
 }
 function send(res, status, body, type = 'application/json; charset=utf-8', extra = {}) {
   res.writeHead(status, {
@@ -328,6 +374,7 @@ const server = http.createServer(async (req, res) => {
       const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
       if (limited(ip)) return send(res, 429, {erreur: 'Trop de demandes, réessayez dans une minute.'});
       const q = Object.fromEntries(url.searchParams);
+      if (p === '/api/photos') return send(res, 200, await apiPhotos(q), undefined, {'cache-control': 'public, max-age=86400'});
       if (p === '/api/totaux') return send(res, 200, await apiTotaux(q), undefined, {'cache-control': 'public, max-age=3600'});
       if (p === '/api/labo/especes') return send(res, 200, await apiLaboEspeces(q), undefined, {'cache-control': 'public, max-age=300'});
       const ml = p.match(/^\/api\/labo\/espece\/([0-9a-fA-F-]{36})$/);
