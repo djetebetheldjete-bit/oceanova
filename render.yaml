@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: oceanova
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/sante
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TAXONOMIA_API
+        value: https://taxonomia-api-f4zd.onrender.com
+      - key: TAXONOMIA_WEB
+        value: https://taxonomia-web-f4zd.onrender.com

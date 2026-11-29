@@ -1,0 +1,305 @@
+'use strict';
+/*
+ * OCEANOVA — serveur de l'application et passerelle vers les bases scientifiques.
+ * Node.js 18+, aucune dépendance.
+ *
+ * Sources (sans clé) :
+ *  - WoRMS, World Register of Marine Species : https://www.marinespecies.org/rest/
+ *  - OBIS, Ocean Biodiversity Information System, API v3 : https://api.obis.org/
+ *
+ * Règles (reprises de TAXONOMIA AI) :
+ *  - aucun nom ni chiffre inventé : tout vient d'une réponse réellement reçue, sinon le champ est vide ;
+ *  - chaque réponse indique sa source et la date de lecture ;
+ *  - une occurrence OBIS atteste une présence publiée, pas une abondance ; son absence ne prouve rien.
+ */
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const PORT = Number(process.env.PORT) || 3000;
+const WORMS = (process.env.WORMS_API || 'https://www.marinespecies.org/rest').replace(/\/$/, '');
+const OBIS = (process.env.OBIS_API || 'https://api.obis.org/v3').replace(/\/$/, '');
+const TAXO = (process.env.TAXONOMIA_API || 'https://taxonomia-api-f4zd.onrender.com').replace(/\/$/, '');
+const PUBLIC = path.join(__dirname, 'public');
+const TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS) || 15000;
+const CACHE_TTL_MS = 24 * 3600 * 1000;
+const CACHE_MAX = 5000;
+const PAGE_SIZE = 30;
+
+/* Groupes de l'atlas : noms de taxons résolus en AphiaID auprès de WoRMS au premier usage */
+const GROUPES = {
+  poissons:   {titre: 'Poissons',    taxons: ['Actinopterygii', 'Elasmobranchii']},
+  mammiferes: {titre: 'Mammifères',  taxons: ['Mammalia']},
+  mollusques: {titre: 'Mollusques',  taxons: ['Mollusca']},
+  crustaces:  {titre: 'Crustacés',   taxons: ['Crustacea']}
+};
+
+/* Zones : rectangles approximatifs (WKT, longitude latitude), annoncés comme tels dans l'application */
+const ZONES = {
+  monde: {titre: 'Monde entier', wkt: null},
+  'golfe-de-guinee': {titre: 'Golfe de Guinée (zone approximative)', wkt: 'POLYGON((-10 -3,12 -3,12 8,-10 8,-10 -3))'},
+  'cote-d-ivoire': {titre: "Côte d'Ivoire, eaux côtières (zone approximative)", wkt: 'POLYGON((-8.6 1.5,-2.5 1.5,-2.5 5.5,-8.6 5.5,-8.6 1.5))'}
+};
+
+const IUCN = ['EX', 'EW', 'CR', 'EN', 'VU', 'NT', 'LC', 'DD'];
+
+/* ---------- Cache mémoire ---------- */
+const cache = new Map();
+function cacheGet(k, ttl = CACHE_TTL_MS) {
+  const e = cache.get(k);
+  if (!e) return undefined;
+  if (Date.now() - e.t > ttl) { cache.delete(k); return undefined; }
+  return e.v;
+}
+function cacheSet(k, v) {
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
+  cache.set(k, {t: Date.now(), v});
+}
+
+/* ---------- Appels aux sources ---------- */
+class SourceError extends Error {
+  constructor(message, status = 502) { super(message); this.status = status; }
+}
+const health = {worms: null, obis: null, taxonomia: null};
+
+const NAMES = {worms: 'WoRMS', obis: 'OBIS', taxonomia: 'TAXONOMIA'};
+async function getJSON(source, url, {ttl = CACHE_TTL_MS, timeout = TIMEOUT_MS} = {}) {
+  const hit = cacheGet(url, ttl);
+  if (hit !== undefined) return hit;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeout);
+  let res;
+  try {
+    res = await fetch(url, {headers: {accept: 'application/json', 'user-agent': 'OCEANOVA/1.0 (plateforme educative)'}, signal: ctrl.signal});
+  } catch (e) {
+    health[source] = {ok: false, at: new Date().toISOString(), detail: e.name === 'AbortError' ? 'délai dépassé' : 'injoignable'};
+    throw new SourceError(`${NAMES[source]} ne répond pas pour le moment.`);
+  } finally { clearTimeout(timer); }
+  health[source] = {ok: res.ok || res.status === 204 || res.status === 404, at: new Date().toISOString(), detail: `HTTP ${res.status}`};
+  if (res.status === 204 || res.status === 404) { cacheSet(url, null); return null; } // WoRMS : 204 = aucun résultat
+  if (!res.ok) throw new SourceError(`${NAMES[source]} a répondu ${res.status}.`);
+  const body = await res.json();
+  cacheSet(url, body);
+  return body;
+}
+const enc = encodeURIComponent;
+const qs = o => Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => `${enc(k)}=${enc(v)}`).join('&');
+
+async function aphiaIdByName(name) {
+  const id = await getJSON('worms', `${WORMS}/AphiaIDByName/${enc(name)}?${qs({marine_only: 'false'})}`);
+  if (typeof id !== 'number' || id <= 0) throw new SourceError(`Taxon « ${name} » introuvable dans WoRMS.`);
+  return id;
+}
+async function groupIds(key) {
+  return Promise.all(GROUPES[key].taxons.map(aphiaIdByName));
+}
+
+async function vernaculars(aphiaId) {
+  const rows = await getJSON('worms', `${WORMS}/AphiaVernacularsByAphiaID/${aphiaId}`);
+  return Array.isArray(rows) ? rows.filter(v => v && v.vernacular).map(v => ({nom: String(v.vernacular), langue: v.language_code || v.language || null})) : [];
+}
+function pickName(list, lang) {
+  const codes = lang === 'fr' ? ['fra', 'fre', 'fr', 'French'] : ['eng', 'en', 'English'];
+  const v = list.find(x => codes.includes(x.langue));
+  return v ? v.nom.charAt(0).toUpperCase() + v.nom.slice(1) : null;
+}
+
+/* Exécute des tâches avec un nombre limité d'appels simultanés */
+async function pool(items, n, fn) {
+  const out = new Array(items.length);
+  let i = 0;
+  await Promise.all(Array.from({length: Math.min(n, items.length)}, async () => {
+    while (i < items.length) { const k = i++; try { out[k] = await fn(items[k]); } catch { out[k] = null; } }
+  }));
+  return out;
+}
+
+function checklistRow(r) {
+  const cat = typeof r.category === 'string' && IUCN.includes(r.category.toUpperCase()) ? r.category.toUpperCase() : null;
+  return {
+    id: r.taxonID ?? r.taxonid ?? null,
+    nom_scientifique: r.acceptedNameUsage || r.scientificName || null,
+    rang: r.taxonRank || null,
+    famille: r.family || null, ordre: r.order || null, classe: r.class || null,
+    occurrences_obis: Number.isFinite(r.records) ? r.records : null,
+    uicn: cat
+  };
+}
+
+/* ---------- Points d'accès ---------- */
+async function apiCatalogue(q) {
+  const groupe = GROUPES[q.groupe] ? q.groupe : 'poissons';
+  const zone = ZONES[q.zone] ? q.zone : 'monde';
+  const page = Math.max(0, Math.min(200, parseInt(q.page, 10) || 0));
+  const ids = await groupIds(groupe);
+  const body = await getJSON('obis', `${OBIS}/checklist?${qs({taxonid: ids.join(','), geometry: ZONES[zone].wkt, size: PAGE_SIZE, skip: page * PAGE_SIZE})}`);
+  if (!body || !Array.isArray(body.results)) throw new SourceError('Réponse OBIS inattendue.');
+  const rows = body.results.map(checklistRow).filter(r => r.id && r.nom_scientifique && (!r.rang || r.rang === 'Species'));
+  const names = await pool(rows, 6, r => vernaculars(r.id));
+  rows.forEach((r, i) => { const v = names[i] || []; r.nom_fr = pickName(v, 'fr'); r.nom_en = pickName(v, 'en'); });
+  return {
+    groupe, zone, zone_titre: ZONES[zone].titre, page, taille_page: PAGE_SIZE,
+    total_taxons_obis: Number.isFinite(body.total) ? body.total : null,
+    suivante: (page + 1) * PAGE_SIZE < (body.total || 0),
+    especes: rows,
+    source: {nom: 'OBIS (liste des taxons observés) et WoRMS (noms communs)', lu_le: new Date().toISOString()},
+    avertissement: "Une espèce figure ici parce qu'au moins une observation a été publiée dans OBIS. Le nombre d'occurrences n'est pas une abondance."
+  };
+}
+
+async function apiEspece(id) {
+  const aphia = parseInt(id, 10);
+  if (!(aphia > 0)) throw new SourceError('Identifiant invalide.', 400);
+  const [rec, cls, vern, chk] = await Promise.all([
+    getJSON('worms', `${WORMS}/AphiaRecordByAphiaID/${aphia}`),
+    getJSON('worms', `${WORMS}/AphiaClassificationByAphiaID/${aphia}`).catch(() => null),
+    vernaculars(aphia).catch(() => []),
+    getJSON('obis', `${OBIS}/checklist?${qs({taxonid: aphia, size: 1})}`).catch(() => null)
+  ]);
+  if (!rec || !rec.AphiaID) throw new SourceError('Espèce introuvable dans WoRMS.', 404);
+  const classification = [];
+  for (let n = cls; n && n.AphiaID; n = n.child) classification.push({rang: n.rank, nom: n.scientificname});
+  const obisRow = chk && Array.isArray(chk.results) ? chk.results.find(r => (r.taxonID ?? r.taxonid) === aphia) : null;
+  const o = obisRow ? checklistRow(obisRow) : null;
+  const milieux = [['isMarine', 'marin'], ['isBrackish', 'saumâtre'], ['isFreshwater', 'eau douce'], ['isTerrestrial', 'terrestre']]
+    .filter(([k]) => rec[k] === 1 || rec[k] === true).map(([, l]) => l);
+  return {
+    id: rec.AphiaID, nom_scientifique: rec.scientificname, autorite: rec.authority || null, rang: rec.rank || null,
+    statut_worms: rec.status || null, nom_valide: rec.valid_name || null, id_valide: rec.valid_AphiaID || null,
+    eteinte: rec.isExtinct === 1, milieux,
+    nom_fr: pickName(vern, 'fr'), nom_en: pickName(vern, 'en'),
+    noms_communs: vern.filter(v => ['fra', 'fre', 'eng', 'spa', 'por'].includes(v.langue)).slice(0, 12),
+    classification,
+    famille: rec.family || null, ordre: rec.order || null, classe: rec.class || null, embranchement: rec.phylum || null,
+    occurrences_obis: o ? o.occurrences_obis : null, uicn: o ? o.uicn : null,
+    liens: {worms: rec.url || `https://www.marinespecies.org/aphia.php?p=taxdetails&id=${aphia}`, obis: `https://obis.org/taxon/${aphia}`},
+    citation_worms: rec.citation || null,
+    source: {nom: 'WoRMS et OBIS', lu_le: new Date().toISOString()}
+  };
+}
+
+async function apiRecherche(q) {
+  const t = String(q.q || '').trim().slice(0, 80);
+  if (t.length < 3) throw new SourceError('Saisissez au moins 3 lettres.', 400);
+  const [byName, byVern] = await Promise.all([
+    getJSON('worms', `${WORMS}/AphiaRecordsByName/${enc(t)}?${qs({like: 'true', marine_only: 'true', offset: 1})}`).catch(() => null),
+    getJSON('worms', `${WORMS}/AphiaRecordsByVernacular/${enc(t)}?${qs({like: 'true', offset: 1})}`).catch(() => null)
+  ]);
+  const seen = new Set(), out = [];
+  for (const r of [...(byVern || []), ...(byName || [])]) {
+    if (!r || !r.AphiaID || r.rank !== 'Species' || r.status !== 'accepted' || seen.has(r.AphiaID)) continue;
+    seen.add(r.AphiaID);
+    out.push({id: r.AphiaID, nom_scientifique: r.scientificname, famille: r.family || null, classe: r.class || null});
+    if (out.length >= 40) break;
+  }
+  const names = await pool(out, 6, r => vernaculars(r.id));
+  out.forEach((r, i) => { r.nom_fr = pickName(names[i] || [], 'fr'); });
+  return {requete: t, especes: out, source: {nom: 'WoRMS', lu_le: new Date().toISOString()}};
+}
+
+/* ---------- Laboratoire TAXONOMIA AI (catalogue vérifié, lecture publique) ----------
+ * Le serveur appelle TAXONOMIA à la place du navigateur : aucune modification de sa sécurité (CORS) n'est nécessaire.
+ * Le service gratuit de Render s'endort : le premier appel peut prendre près d'une minute.
+ */
+const LABO = {ttl: 10 * 60 * 1000, timeout: Number(process.env.TAXONOMIA_TIMEOUT_MS) || 60000};
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const frName = list => { const v = (list || []).find(x => x && /^(fr|fra|fre|french|français)$/i.test(String(x.language || ''))); return v ? v.name : null; };
+
+async function apiLaboEspeces(q) {
+  const page = Math.max(1, Math.min(500, parseInt(q.page, 10) || 1));
+  const body = await getJSON('taxonomia', `${TAXO}/taxa?${qs({q: String(q.q || '').trim().slice(0, 100), page, page_size: PAGE_SIZE})}`, LABO);
+  if (!body || !Array.isArray(body.items)) throw new SourceError('Réponse TAXONOMIA inattendue.');
+  return {
+    page, total: Number.isFinite(body.total) ? body.total : null, suivante: page * PAGE_SIZE < (body.total || 0),
+    especes: body.items.map(t => ({id: t.id, aphia_id: t.aphia_id, nom_scientifique: t.scientific_name, autorite: t.authority,
+      rang: t.rank, statut_worms: t.status, famille: t.family, classe: t.class_name, occurrences: t.occurrences,
+      nom_commun: t.vernacular, sensible: !!t.sensitive})),
+    source: {nom: 'TAXONOMIA AI (catalogue du laboratoire)', lu_le: new Date().toISOString()}
+  };
+}
+
+async function apiLaboEspece(id) {
+  if (!UUID.test(id)) throw new SourceError('Identifiant invalide.', 400);
+  const [t, occ] = await Promise.all([
+    getJSON('taxonomia', `${TAXO}/taxa/${id}`, LABO),
+    getJSON('taxonomia', `${TAXO}/taxa/${id}/occurrences`, LABO).catch(() => null)
+  ]);
+  if (!t || !t.id) throw new SourceError('Espèce introuvable dans le catalogue TAXONOMIA.', 404);
+  const st = t.occurrence_stats || {}, h = t.habitat || {};
+  const points = occ && Array.isArray(occ.features) ? occ.features.slice(0, 3000)
+    .map(f => f && f.geometry && Array.isArray(f.geometry.coordinates) ? f.geometry.coordinates.slice(0, 2).map(Number) : null)
+    .filter(c => c && c.every(Number.isFinite)) : [];
+  return {
+    id: t.id, aphia_id: t.aphia_id, nom_scientifique: t.scientific_name, autorite: t.authority, rang: t.rank,
+    statut_worms: t.status, nom_valide: t.valid_name, nom_fr: frName(t.vernaculars), noms_communs: (t.vernaculars || []).slice(0, 12).map(v => ({nom: v.name, langue: v.language})),
+    classification: (t.classification || []).map(c => ({rang: c.rank, nom: c.name})),
+    synonymes: Array.isArray(t.synonyms) ? t.synonyms.length : null,
+    famille: t.family, classe: t.class_name,
+    milieux: [['marine', 'marin'], ['brackish', 'saumâtre'], ['freshwater', 'eau douce'], ['terrestrial', 'terrestre']].filter(([k]) => h[k]).map(([, l]) => l),
+    eteinte: !!t.is_extinct, sensible: !!t.sensitive,
+    occurrences: t.occurrences, obis_total: t.obis_total_records,
+    profondeur: {min: st.depth_min_m ?? null, max: st.depth_max_m ?? null}, annees: {min: st.year_min ?? null, max: st.year_max ?? null},
+    jeux_de_donnees: (st.datasets || []).slice(0, 8).map(d => ({titre: d.title, occurrences: d.records})),
+    carte: {points, floutee: !!(occ && occ.meta && occ.meta.blurred), total: occ && occ.meta ? occ.meta.total_stored : null},
+    limites: t.limits || [],
+    liens: {worms: t.provenance && t.provenance.worms ? t.provenance.worms.url : null, obis: t.provenance && t.provenance.obis ? t.provenance.obis.url : null,
+      taxonomia: process.env.TAXONOMIA_WEB ? `${process.env.TAXONOMIA_WEB.replace(/\/$/, '')}/catalogue/fiche?id=${t.id}` : null},
+    lu_worms_le: t.provenance && t.provenance.worms ? t.provenance.worms.fetched_at : null,
+    source: {nom: 'TAXONOMIA AI', lu_le: new Date().toISOString()}
+  };
+}
+
+/* ---------- Serveur HTTP ---------- */
+const hits = new Map();
+function limited(ip) {
+  const now = Date.now(), w = hits.get(ip) || [];
+  const recent = w.filter(t => now - t < 60000);
+  recent.push(now); hits.set(ip, recent);
+  if (hits.size > 10000) hits.clear();
+  return recent.length > 120;
+}
+function send(res, status, body, type = 'application/json; charset=utf-8', extra = {}) {
+  res.writeHead(status, {
+    'content-type': type, 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin',
+    'access-control-allow-origin': '*', ...extra
+  });
+  res.end(type.startsWith('application/json') ? JSON.stringify(body) : body);
+}
+const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json'};
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://local');
+  const p = url.pathname;
+  if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, {erreur: 'Méthode non autorisée.'});
+  try {
+    if (p.startsWith('/api/')) {
+      const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+      if (limited(ip)) return send(res, 429, {erreur: 'Trop de demandes, réessayez dans une minute.'});
+      const q = Object.fromEntries(url.searchParams);
+      if (p === '/api/labo/especes') return send(res, 200, await apiLaboEspeces(q), undefined, {'cache-control': 'public, max-age=300'});
+      const ml = p.match(/^\/api\/labo\/espece\/([0-9a-fA-F-]{36})$/);
+      if (ml) return send(res, 200, await apiLaboEspece(ml[1]), undefined, {'cache-control': 'public, max-age=300'});
+      if (p === '/api/sante') return send(res, 200, {ok: true, labo: true, sources: health, groupes: Object.keys(GROUPES), zones: Object.fromEntries(Object.entries(ZONES).map(([k, z]) => [k, z.titre]))});
+      if (p === '/api/catalogue') return send(res, 200, await apiCatalogue(q), undefined, {'cache-control': 'public, max-age=3600'});
+      if (p === '/api/recherche') return send(res, 200, await apiRecherche(q), undefined, {'cache-control': 'public, max-age=3600'});
+      const m = p.match(/^\/api\/espece\/(\d+)$/);
+      if (m) return send(res, 200, await apiEspece(m[1]), undefined, {'cache-control': 'public, max-age=3600'});
+      return send(res, 404, {erreur: 'Adresse inconnue.'});
+    }
+    /* Fichiers de l'application */
+    let file = path.normalize(path.join(PUBLIC, p === '/' ? 'index.html' : p));
+    if (!file.startsWith(PUBLIC)) return send(res, 403, 'Interdit', 'text/plain; charset=utf-8');
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC, 'index.html');
+    const type = MIME[path.extname(file)] || 'application/octet-stream';
+    return send(res, 200, fs.readFileSync(file), type, {'cache-control': type.startsWith('text/html') ? 'no-cache' : 'public, max-age=86400'});
+  } catch (e) {
+    const status = e instanceof SourceError ? e.status : 500;
+    if (!(e instanceof SourceError)) console.error(e);
+    return send(res, status, {erreur: e instanceof SourceError ? e.message : 'Erreur interne.'});
+  }
+});
+
+if (require.main === module) server.listen(PORT, () => console.log(`OCEANOVA en ligne sur le port ${PORT}`));
+module.exports = {server, GROUPES, ZONES};

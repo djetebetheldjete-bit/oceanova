@@ -1,0 +1,118 @@
+'use strict';
+/* Tests contre de faux serveurs WoRMS et OBIS (même principe que TAXONOMIA AI). Lancer : npm test */
+const test = require('node:test');
+const assert = require('node:assert');
+const http = require('http');
+
+const calls = [];
+const fake = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://f');
+  calls.push(u.pathname + u.search);
+  const json = (b, s = 200) => { res.writeHead(s, {'content-type': 'application/json'}); res.end(JSON.stringify(b)); };
+  const ids = {Actinopterygii: 10194, Elasmobranchii: 10193, Mammalia: 1837, Mollusca: 51, Crustacea: 1066};
+  let m;
+  if ((m = u.pathname.match(/^\/worms\/AphiaIDByName\/(.+)$/))) return json(ids[decodeURIComponent(m[1])] ?? -999);
+  if ((m = u.pathname.match(/^\/worms\/AphiaVernacularsByAphiaID\/(\d+)$/))) {
+    if (m[1] === '127405') return json([{vernacular: 'poisson-lune', language_code: 'fra'}, {vernacular: 'ocean sunfish', language_code: 'eng'}]);
+    res.writeHead(204); return res.end();
+  }
+  if (u.pathname === '/obis/checklist') {
+    const tid = u.searchParams.get('taxonid');
+    if (tid === '127405') return json({total: 1, results: [{taxonID: 127405, acceptedNameUsage: 'Mola mola', taxonRank: 'Species', records: 4321, category: 'VU'}]});
+    return json({total: 2, results: [
+      {taxonID: 127405, acceptedNameUsage: 'Mola mola', taxonRank: 'Species', records: 4321, category: 'VU', family: 'Molidae', class: 'Teleostei'},
+      {taxonID: 125475, acceptedNameUsage: 'Molidae', taxonRank: 'Family', records: 9000}
+    ]});
+  }
+  if (u.pathname === '/worms/AphiaRecordByAphiaID/127405') return json({AphiaID: 127405, scientificname: 'Mola mola', authority: '(Linnaeus, 1758)', rank: 'Species', status: 'accepted', isMarine: 1, isBrackish: 0, isFreshwater: 0, isExtinct: 0, family: 'Molidae', order: 'Tetraodontiformes', class: 'Teleostei', phylum: 'Chordata', url: 'https://www.marinespecies.org/aphia.php?p=taxdetails&id=127405'});
+  if (u.pathname === '/worms/AphiaRecordByAphiaID/1') { res.writeHead(204); return res.end(); }
+  if (u.pathname === '/worms/AphiaClassificationByAphiaID/127405') return json({AphiaID: 2, rank: 'Kingdom', scientificname: 'Animalia', child: {AphiaID: 1821, rank: 'Phylum', scientificname: 'Chordata', child: null}});
+  if (u.pathname.startsWith('/worms/AphiaRecordsByName/')) return json([{AphiaID: 127405, scientificname: 'Mola mola', rank: 'Species', status: 'accepted', family: 'Molidae'}, {AphiaID: 5, scientificname: 'Mola', rank: 'Genus', status: 'accepted'}]);
+  if (u.pathname.startsWith('/worms/AphiaRecordsByVernacular/')) return json([{AphiaID: 127405, scientificname: 'Mola mola', rank: 'Species', status: 'accepted'}]);
+  const U = '11111111-2222-3333-4444-555555555555';
+  if (u.pathname === '/taxo/taxa') return json({total: 1, page: 1, page_size: 30, items: [{id: U, aphia_id: 127405, scientific_name: 'Mola mola', authority: '(Linnaeus, 1758)', rank: 'Species', status: 'accepted', family: 'Molidae', class_name: 'Teleostei', sensitive: false, occurrences: 12, vernacular: 'poisson-lune'}]});
+  if (u.pathname === `/taxo/taxa/${U}`) return json({id: U, aphia_id: 127405, scientific_name: 'Mola mola', rank: 'Species', status: 'accepted', vernaculars: [{name: 'ocean sunfish', language: 'English'}, {name: 'poisson-lune', language: 'French'}], classification: [{rank: 'Kingdom', name: 'Animalia'}], synonyms: [{}, {}], habitat: {marine: true, brackish: false}, occurrences: 12, obis_total_records: 4321, occurrence_stats: {depth_min_m: 0, depth_max_m: 480, year_min: 1950, year_max: 2024, datasets: [{id: 'd', title: 'Jeu A', records: 7}]}, provenance: {worms: {url: 'https://www.marinespecies.org/aphia.php?p=taxdetails&id=127405', fetched_at: '2026-11-16T09:00:00Z'}, obis: {url: 'https://obis.org/taxon/127405'}}, limits: ['Une occurrence atteste une présence observée et publiée, pas une abondance.']});
+  if (u.pathname === `/taxo/taxa/${U}/occurrences`) return json({type: 'FeatureCollection', features: [{geometry: {type: 'Point', coordinates: [-4.5, 5.2]}}, {geometry: {type: 'Point', coordinates: ['x', 1]}}], meta: {total_stored: 12, blurred: false}});
+  if (u.pathname === '/obis/broken') { res.writeHead(500); return res.end(); }
+  res.writeHead(404); res.end();
+});
+
+let base, srv;
+test.after(() => { srv && srv.close(); fake.close(); });
+test.before(async () => {
+  await new Promise(r => fake.listen(0, r));
+  const fp = fake.address().port;
+  process.env.WORMS_API = `http://127.0.0.1:${fp}/worms`;
+  process.env.OBIS_API = `http://127.0.0.1:${fp}/obis`;
+  process.env.TAXONOMIA_API = `http://127.0.0.1:${fp}/taxo`;
+  const {server} = require('../server.js');
+  await new Promise(r => server.listen(0, r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  srv = server;
+});
+const get = async p => { const r = await fetch(base + p); return {status: r.status, body: r.headers.get('content-type').includes('json') ? await r.json() : await r.text()}; };
+
+test('catalogue : seules les espèces, avec noms communs et statut UICN reçus', async () => {
+  const {status, body} = await get('/api/catalogue?groupe=poissons&zone=golfe-de-guinee');
+  assert.equal(status, 200);
+  assert.equal(body.especes.length, 1);
+  const e = body.especes[0];
+  assert.deepEqual([e.id, e.nom_scientifique, e.nom_fr, e.uicn, e.occurrences_obis], [127405, 'Mola mola', 'Poisson-lune', 'VU', 4321]);
+  const q = calls.find(c => c.startsWith('/obis/checklist?taxonid=10194%2C10193'));
+  assert.ok(q, 'les deux groupes de poissons sont demandés à OBIS');
+  assert.ok(q.includes('geometry=POLYGON'), 'la zone est transmise');
+});
+
+test('fiche : WoRMS + OBIS, sans champ inventé', async () => {
+  const {status, body} = await get('/api/espece/127405');
+  assert.equal(status, 200);
+  assert.equal(body.nom_fr, 'Poisson-lune');
+  assert.deepEqual(body.milieux, ['marin']);
+  assert.equal(body.uicn, 'VU');
+  assert.equal(body.classification.length, 2);
+  assert.equal(body.occurrences_obis, 4321);
+});
+
+test('fiche absente de WoRMS : 404 explicite', async () => {
+  const {status, body} = await get('/api/espece/1');
+  assert.equal(status, 404);
+  assert.match(body.erreur, /introuvable/);
+});
+
+test('recherche : espèces acceptées uniquement, sans doublon', async () => {
+  const {body} = await get('/api/recherche?q=mola');
+  assert.equal(body.especes.length, 1);
+  assert.equal(body.especes[0].nom_fr, 'Poisson-lune');
+  assert.equal((await get('/api/recherche?q=a')).status, 400);
+});
+
+test("l'application est servie et les chemins hors du dossier sont refusés", async () => {
+  const r = await get('/');
+  assert.equal(r.status, 200);
+  assert.match(r.body, /OCEANOVA/);
+  const bad = await fetch(base + '/..%2f..%2fserver.js');
+  assert.ok(bad.status === 403 || (await bad.text()).includes('<!DOCTYPE html>'));
+});
+
+test('cache : un second appel ne rappelle pas la source', async () => {
+  const before = calls.length;
+  await get('/api/espece/127405');
+  assert.equal(calls.length, before);
+});
+
+test('TAXONOMIA : catalogue du laboratoire relayé par le serveur', async () => {
+  const {status, body} = await get('/api/labo/especes?q=mola');
+  assert.equal(status, 200);
+  assert.equal(body.total, 1);
+  assert.equal(body.especes[0].nom_commun, 'poisson-lune');
+});
+
+test('TAXONOMIA : fiche avec profondeurs, années, nom français et points valides seulement', async () => {
+  const {status, body} = await get('/api/labo/espece/11111111-2222-3333-4444-555555555555');
+  assert.equal(status, 200);
+  assert.equal(body.nom_fr, 'poisson-lune');
+  assert.deepEqual(body.profondeur, {min: 0, max: 480});
+  assert.deepEqual(body.carte.points, [[-4.5, 5.2]]);
+  assert.equal(body.synonymes, 2);
+  assert.equal((await get('/api/labo/espece/pas-un-uuid')).status, 404);
+});
