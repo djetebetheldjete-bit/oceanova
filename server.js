@@ -64,9 +64,23 @@ class SourceError extends Error {
 const health = {worms: null, obis: null, taxonomia: null};
 
 const NAMES = {worms: 'WoRMS', obis: 'OBIS', taxonomia: 'TAXONOMIA'};
-async function getJSON(source, url, {ttl = CACHE_TTL_MS, timeout = TIMEOUT_MS} = {}) {
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function getJSON(source, url, opts = {}) {
+  const {ttl = CACHE_TTL_MS, wake = false} = opts;
   const hit = cacheGet(url, ttl);
   if (hit !== undefined) return hit;
+  if (!wake) return fetchJSON(source, url, opts);
+  /* Service gratuit Render en veille : pendant le réveil (environ une minute), il répond 429 ou 503. On réessaie. */
+  const until = Date.now() + (Number(process.env.WAKE_MAX_MS) || 90000);
+  for (let n = 0; ; n++) {
+    try { return await fetchJSON(source, url, opts); }
+    catch (e) {
+      if (!(e instanceof SourceError) || ![429, 502, 503, 504].includes(e.upstream) || Date.now() > until) throw e;
+      await sleep(Math.min(8000, 1500 * (n + 1)));
+    }
+  }
+}
+async function fetchJSON(source, url, {ttl = CACHE_TTL_MS, timeout = TIMEOUT_MS} = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
   let res;
@@ -78,7 +92,7 @@ async function getJSON(source, url, {ttl = CACHE_TTL_MS, timeout = TIMEOUT_MS} =
   } finally { clearTimeout(timer); }
   health[source] = {ok: res.ok || res.status === 204 || res.status === 404, at: new Date().toISOString(), detail: `HTTP ${res.status}`};
   if (res.status === 204 || res.status === 404) { cacheSet(url, null); return null; } // WoRMS : 204 = aucun résultat
-  if (!res.ok) throw new SourceError(`${NAMES[source]} a répondu ${res.status}.`);
+  if (!res.ok) { const err = new SourceError(res.status === 429 || res.status === 503 ? `${NAMES[source]} est en train de démarrer, réessayez dans une minute.` : `${NAMES[source]} a répondu ${res.status}.`); err.upstream = res.status; throw err; }
   const body = await res.json();
   cacheSet(url, body);
   return body;
@@ -202,7 +216,7 @@ async function apiRecherche(q) {
  * Le serveur appelle TAXONOMIA à la place du navigateur : aucune modification de sa sécurité (CORS) n'est nécessaire.
  * Le service gratuit de Render s'endort : le premier appel peut prendre près d'une minute.
  */
-const LABO = {ttl: 10 * 60 * 1000, timeout: Number(process.env.TAXONOMIA_TIMEOUT_MS) || 60000};
+const LABO = {ttl: 10 * 60 * 1000, timeout: Number(process.env.TAXONOMIA_TIMEOUT_MS) || 60000, wake: true};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const frName = list => { const v = (list || []).find(x => x && /^(fr|fra|fre|french|français)$/i.test(String(x.language || ''))); return v ? v.name : null; };
 

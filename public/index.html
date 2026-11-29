@@ -766,7 +766,7 @@ let API = null;           // réponse de /api/sante quand le serveur est joignab
 const cat = {groupe: 'poissons', zone: 'monde', page: 0, q: '', items: [], suivante: false, total: null, loading: false, err: null, zoneTitre: ''};
 statuts.EX = {label: 'Éteinte', cls: 'cr'}; statuts.EW = {label: "Éteinte à l'état sauvage", cls: 'cr'};
 const fmt = n => Number(n).toLocaleString('fr-FR');
-const RANGS = {Kingdom:'Règne',Subkingdom:'Sous-règne',Infrakingdom:'Infra-règne',Phylum:'Embranchement',Subphylum:'Sous-embranchement',Infraphylum:'Infra-embranchement',Superclass:'Super-classe',Gigaclass:'Giga-classe',Class:'Classe',Subclass:'Sous-classe',Infraclass:'Infra-classe',Superorder:'Super-ordre',Order:'Ordre',Suborder:'Sous-ordre',Infraorder:'Infra-ordre',Superfamily:'Super-famille',Family:'Famille',Subfamily:'Sous-famille',Tribe:'Tribu',Genus:'Genre',Subgenus:'Sous-genre',Species:'Espèce',Subspecies:'Sous-espèce'};
+const RANGS = {Superdomain:'Super-domaine',Domain:'Domaine',Parvphylum:'Parvi-embranchement',Kingdom:'Règne',Subkingdom:'Sous-règne',Infrakingdom:'Infra-règne',Phylum:'Embranchement',Subphylum:'Sous-embranchement',Infraphylum:'Infra-embranchement',Superclass:'Super-classe',Gigaclass:'Giga-classe',Class:'Classe',Subclass:'Sous-classe',Infraclass:'Infra-classe',Superorder:'Super-ordre',Order:'Ordre',Suborder:'Sous-ordre',Infraorder:'Infra-ordre',Superfamily:'Super-famille',Family:'Famille',Subfamily:'Sous-famille',Tribe:'Tribu',Genus:'Genre',Subgenus:'Sous-genre',Species:'Espèce',Subspecies:'Sous-espèce'};
 const rang = r => RANGS[r] || r || '—';
 
 async function apiGet(p){

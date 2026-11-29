@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const http = require('http');
 
 const calls = [];
+let wakeHits = 0;
 const fake = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://f');
   calls.push(u.pathname + u.search);
@@ -30,6 +31,7 @@ const fake = http.createServer((req, res) => {
   if (u.pathname.startsWith('/worms/AphiaRecordsByName/')) return json([{AphiaID: 127405, scientificname: 'Mola mola', rank: 'Species', status: 'accepted', family: 'Molidae'}, {AphiaID: 5, scientificname: 'Mola', rank: 'Genus', status: 'accepted'}]);
   if (u.pathname.startsWith('/worms/AphiaRecordsByVernacular/')) return json([{AphiaID: 127405, scientificname: 'Mola mola', rank: 'Species', status: 'accepted'}]);
   const U = '11111111-2222-3333-4444-555555555555';
+  if (u.pathname === '/taxo/taxa' && u.searchParams.get('q') === 'eveil' && (wakeHits++ < 2)) { res.writeHead(429); return res.end(); }
   if (u.pathname === '/taxo/taxa') return json({total: 1, page: 1, page_size: 30, items: [{id: U, aphia_id: 127405, scientific_name: 'Mola mola', authority: '(Linnaeus, 1758)', rank: 'Species', status: 'accepted', family: 'Molidae', class_name: 'Teleostei', sensitive: false, occurrences: 12, vernacular: 'poisson-lune'}]});
   if (u.pathname === `/taxo/taxa/${U}`) return json({id: U, aphia_id: 127405, scientific_name: 'Mola mola', rank: 'Species', status: 'accepted', vernaculars: [{name: 'ocean sunfish', language: 'English'}, {name: 'poisson-lune', language: 'French'}], classification: [{rank: 'Kingdom', name: 'Animalia'}], synonyms: [{}, {}], habitat: {marine: true, brackish: false}, occurrences: 12, obis_total_records: 4321, occurrence_stats: {depth_min_m: 0, depth_max_m: 480, year_min: 1950, year_max: 2024, datasets: [{id: 'd', title: 'Jeu A', records: 7}]}, provenance: {worms: {url: 'https://www.marinespecies.org/aphia.php?p=taxdetails&id=127405', fetched_at: '2026-11-16T09:00:00Z'}, obis: {url: 'https://obis.org/taxon/127405'}}, limits: ['Une occurrence atteste une présence observée et publiée, pas une abondance.']});
   if (u.pathname === `/taxo/taxa/${U}/occurrences`) return json({type: 'FeatureCollection', features: [{geometry: {type: 'Point', coordinates: [-4.5, 5.2]}}, {geometry: {type: 'Point', coordinates: ['x', 1]}}], meta: {total_stored: 12, blurred: false}});
@@ -115,4 +117,11 @@ test('TAXONOMIA : fiche avec profondeurs, années, nom français et points valid
   assert.deepEqual(body.carte.points, [[-4.5, 5.2]]);
   assert.equal(body.synonymes, 2);
   assert.equal((await get('/api/labo/espece/pas-un-uuid')).status, 404);
+});
+
+test('TAXONOMIA en veille (429) : le serveur patiente et réessaie', async () => {
+  const {status, body} = await get('/api/labo/especes?q=eveil');
+  assert.equal(status, 200);
+  assert.equal(body.total, 1);
+  assert.equal(wakeHits, 3);
 });
